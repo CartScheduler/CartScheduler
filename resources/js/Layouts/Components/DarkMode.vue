@@ -75,23 +75,14 @@ const { isDarkMode, toggleDarkMode } = useDarkMode();
 </template>
 
 <style>
+/* Native scrollbars follow color-scheme. Tie it to the class-based theme,
+   not prefers-color-scheme, or light mode gets dark scrollbars on a dark OS. */
 :root {
-    @media (prefers-color-scheme: light) {
-        color-scheme: light;
-    }
-
-    @media (prefers-color-scheme: dark) {
-        color-scheme: dark;
-    }
+    color-scheme: light;
 }
 
-html {
-    color-scheme: light;
-
-    /*noinspection ALL*/
-    &.dark {
-        color-scheme: dark;
-    }
+:root.dark {
+    color-scheme: dark;
 }
 
 /* Lifts the knob out of the root snapshot so it can travel during the theme
