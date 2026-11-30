@@ -10,9 +10,9 @@ There are outstanding timezone bugs in the application, flagged 2026-09-11 and n
 
 Related trap when verifying: CI copies `.env.example`, which sets `APP_TIMEZONE=UTC`. Local development uses `.env`, which sets `Australia/Melbourne`. A date-sensitive test can therefore pass locally and fail only on CI. The same two files also disagree on `CA_SHIFT_RESERVATION_DURATION` (1 MONTH vs 6 WEEK) and `CA_MAX_VOLUNTEERS_PER_SHIFT` (4 vs 5).
 
-To reproduce CI's environment locally:
+To reproduce CI's environment locally (use the compose service name: the container name comes from the checkout's folder, e.g. `cartscheduler-laravel.test-1`, so a hard-coded container name breaks in other checkouts):
 
-    docker exec -e APP_TIMEZONE=UTC -w /var/www/html cartapp-laravel.test-1 php artisan test
+    docker compose exec -e APP_TIMEZONE=UTC laravel.test php artisan test
 
 ## Holiday is the domain term; the model is UserVacation
 A Holiday is a range of whole days (first and last day included) when a volunteer cannot serve. Screens, flash messages and emails say "holiday"; the model and table stay UserVacation / user_vacations. Do not say "vacation", "unavailability" or "leave" to users. Holiday is not Availability (UserAvailability = the weekly hours a volunteer can usually work).
