@@ -35,3 +35,6 @@ Volunteers can only see and edit Holidays when GeneralSettings::enableUserAvaila
 ## Release Period: code names, and the email trap
 Release Period and Reservation Window are defined in GLOSSARY.md. Code also calls the Release Period "outer reservation slice", "released period" and the placeholder `period`.
 Trap: the send skips assignments already notified and only looks at the current Release Period, so anyone assigned after their period was released never gets this email.
+
+## Shift Assignments Released skips shifts during a Holiday
+The Shift Assignments Released send leaves out any shift dated inside the volunteer's own Holiday (only while enableUserAvailability is on), and the email page preview lists those as "On holiday". The volunteer stays assigned; the shift is an Assignment issue for a scheduler. The Holiday match is ShiftUser::scopeDuringOwnHoliday(), shared with GetHolidayAssignmentIssues; change it there, not in either caller.

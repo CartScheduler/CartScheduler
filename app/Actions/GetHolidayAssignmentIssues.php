@@ -6,7 +6,6 @@ use App\Data\AssignmentIssueCountsData;
 use App\Models\ShiftUser;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Carbon;
 
 /**
@@ -94,8 +93,7 @@ class GetHolidayAssignmentIssues
     }
 
     /**
-     * shift_date is a DATE column with its own index, so it is compared directly to keep the index usable. Holidays
-     * are whole days stored as start-of-day and end-of-day times, so their DATE() is compared, not the times.
+     * The Holiday match itself lives in ShiftUser::scopeDuringOwnHoliday(), shared with the Shift Assignments Released email.
      *
      * @return Builder<ShiftUser>
      */
@@ -110,11 +108,6 @@ class GetHolidayAssignmentIssues
             ->where('locations.is_enabled', true)
             ->where('users.is_enabled', true)
             ->where('shift_user.shift_date', '>=', today()->toDateString())
-            ->whereExists(fn (QueryBuilder $query) => $query
-                ->selectRaw('1')
-                ->from('user_vacations')
-                ->whereColumn('user_vacations.user_id', 'shift_user.user_id')
-                ->whereRaw('DATE(user_vacations.start_date) <= shift_user.shift_date')
-                ->whereRaw('DATE(user_vacations.end_date) >= shift_user.shift_date'));
+            ->duringOwnHoliday();
     }
 }

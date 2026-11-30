@@ -5,6 +5,7 @@ namespace App\Actions;
 use App\Enums\DBPeriod;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
+use RuntimeException;
 
 readonly class GetNewlyReleasedShiftDateRange
 {
@@ -13,9 +14,9 @@ readonly class GetNewlyReleasedShiftDateRange
     /**
      * @return array{start: Carbon, end: Carbon}|null
      */
-    public function execute(bool $force = false): ?array
+    public function execute(bool $force = false, ?Carbon $now = null): ?array
     {
-        $now = Carbon::now();
+        $now = $now?->copy() ?? Carbon::now();
 
         if (! $force && ! $this->isReleaseMoment($now)) {
             return null;
@@ -30,6 +31,52 @@ readonly class GetNewlyReleasedShiftDateRange
         }
 
         return $this->monthlyRange($now);
+    }
+
+    /**
+     * The next moment the scheduler sends the release email, strictly after the given time.
+     *
+     * A day whose release time does not exist, because clocks go forward through it, is skipped: the scheduler
+     * never sees that minute, so it does not send that day. The search stops after a year, which always holds a
+     * release day, so a release time that never matches throws instead of looping.
+     */
+    public function nextReleaseAt(?Carbon $now = null): Carbon
+    {
+        $now ??= Carbon::now();
+        $releaseAt = $now->copy()->setTimeFromTimeString($this->releaseShiftsAtTime());
+
+        for ($day = 0; $day <= 366; $day++) {
+            if ($this->isReleaseDay($releaseAt) && $releaseAt->isAfter($now) && $this->isAtReleaseTime($releaseAt)) {
+                return $releaseAt;
+            }
+
+            $releaseAt = $releaseAt->startOfDay()->addDay()->setTimeFromTimeString($this->releaseShiftsAtTime());
+        }
+
+        throw new RuntimeException("No release moment found for the release time \"{$this->releaseShiftsAtTime()}\".");
+    }
+
+    private function isReleaseDay(Carbon $date): bool
+    {
+        if ($this->doReleaseShiftsDaily()) {
+            return true;
+        }
+
+        if ($this->period()->value === DBPeriod::Week->value) {
+            return $date->dayOfWeek === $this->mapDayOfWeek->toInteger($this->releaseShiftsOnDay());
+        }
+
+        return $date->day === 1;
+    }
+
+    /**
+     * False when Carbon had to move a non-existent wall-clock time, such as 02:30 on the day clocks go forward.
+     */
+    private function isAtReleaseTime(Carbon $releaseAt): bool
+    {
+        $releaseTime = Carbon::parse('2000-01-01', 'UTC')->setTimeFromTimeString($this->releaseShiftsAtTime());
+
+        return $releaseAt->hour === $releaseTime->hour && $releaseAt->minute === $releaseTime->minute;
     }
 
     /**

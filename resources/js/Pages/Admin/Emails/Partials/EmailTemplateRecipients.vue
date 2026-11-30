@@ -1,31 +1,58 @@
 <script setup lang="ts">
-withDefaults(defineProps<{
+import { computed, ref } from "vue";
+import WarningBadge from "@/Components/WarningBadge.vue";
+import ReleaseRecipientsDialog from "./ReleaseRecipientsDialog.vue";
+
+const props = defineProps<{
   recipients: App.Data.EmailTemplateRecipientData;
-  showSystemGeneratedTooltip?: boolean;
-}>(), {
-  showSystemGeneratedTooltip: true,
-});
+  preview?: App.Data.ShiftAssignmentsReleasedPreviewData | null | undefined;
+}>();
+
+const showRecipients = ref(false);
+
+/** Shifts in the Release Period the next send skips, whatever the reason. */
+const notEmailedShiftCount = computed(() => [
+  ...props.preview?.disabled_volunteers ?? [],
+  ...props.preview?.on_holiday ?? [],
+  ...props.preview?.already_emailed ?? [],
+].reduce((total, volunteer) => total + volunteer.assignment_count, 0));
+
+/** Whether anyone has a shift in the Release Period, emailed or not. */
+const hasAssignedVolunteers = computed(() => (props.preview?.recipients.length ?? 0) > 0 || notEmailedShiftCount.value > 0);
+
+const countLabel = (count: number, singular: string, plural: string) => `${count} ${count === 1 ? singular : plural}`;
 </script>
 
 <template>
-  <div class="flex gap-3">
-    <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-neutral-100 text-neutral-500 dark:bg-slate-800 dark:text-neutral-400">
-      <span class="iconify mdi--account-multiple-outline text-xl" />
-    </div>
-    <div class="min-w-0 flex-1">
-      <div class="flex flex-wrap items-center gap-2">
-        <span class="font-medium text-neutral-800 dark:text-neutral-200">
-          Recipients
-        </span>
-        <span class="text-xs font-medium px-1.5 py-0.5 rounded bg-neutral-100 text-neutral-700 dark:bg-slate-800 dark:text-neutral-300"
-              :class="showSystemGeneratedTooltip ? 'cursor-help' : ''"
-              v-tooltip.top="showSystemGeneratedTooltip ? 'Who receives this email is set by the system. Contact IT support if a change is required.' : undefined">
-          System generated
-        </span>
-      </div>
-      <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">
-        {{ recipients.summary }}
+  <dl class="min-w-0">
+    <dt class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Recipients</dt>
+    <dd v-if="preview" class="mt-1 text-sm">
+      <p v-if="preview.recipients.length === 0" class="font-medium text-neutral-800 dark:text-neutral-200">
+        {{ hasAssignedVolunteers ? "No volunteers will be emailed" : "No volunteers have shifts in this Release Period yet" }}
       </p>
-    </div>
-  </div>
+      <button v-else
+              type="button"
+              class="flex items-center gap-1 font-medium text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300"
+              aria-haspopup="dialog"
+              @click="showRecipients = true">
+        <span>{{ countLabel(preview.recipients.length, "volunteer", "volunteers") }}</span>
+        <span class="iconify mdi--table-eye text-base" aria-hidden="true" />
+      </button>
+      <button v-if="notEmailedShiftCount > 0"
+              type="button"
+              class="mt-1.5 block text-left hover:opacity-80"
+              aria-haspopup="dialog"
+              @click="showRecipients = true">
+        <WarningBadge :label="`${countLabel(notEmailedShiftCount, 'assigned shift', 'assigned shifts')} won't be emailed`" />
+      </button>
+      <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+        Based on current assignments {{ preview.period_start === preview.period_end ? "on" : "between" }} {{ preview.period_label }}.
+      </p>
+      <ReleaseRecipientsDialog v-model:visible="showRecipients"
+                               :preview="preview" />
+    </dd>
+    <dd v-else class="mt-1 text-sm text-neutral-800 dark:text-neutral-200">
+      {{ recipients.summary }}
+    </dd>
+  </dl>
 </template>
