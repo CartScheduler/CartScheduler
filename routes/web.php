@@ -31,6 +31,7 @@ use App\Http\Controllers\ResendWelcomeEmailController;
 use App\Http\Controllers\RetryFailedJobsController;
 use App\Http\Controllers\SaveShiftReportController;
 use App\Http\Controllers\SetUserPasswordController;
+use App\Http\Controllers\ShowAssignmentIssuesController;
 use App\Http\Controllers\ShowExportsController;
 use App\Http\Controllers\ShowGeneralSettingsController;
 use App\Http\Controllers\ShowNotificationLogsController;
@@ -111,6 +112,7 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified',
         ->middleware('is-admin')
         ->group(static function () {
             Route::get('/', AdminDashboardController::class)->name('admin.dashboard');
+            Route::get('/assignment-issues', ShowAssignmentIssuesController::class)->name('admin.assignment-issues');
 
             Route::get('/users/import', [UsersImportController::class, 'show'])->name('admin.users.import.show');
             Route::post('/users/import', [UsersImportController::class, 'import'])->name('admin.users.import.import');

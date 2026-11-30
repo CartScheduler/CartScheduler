@@ -3,6 +3,26 @@ declare namespace App.Data {
     id: number;
     name: string;
   };
+  export type AssignmentIssueData = {
+    id: number;
+    reason: App.Enums.AssignmentIssueReason;
+    reason_label: string;
+    shift_date: string;
+    start_time: TwentyFourHourTime;
+    end_time: TwentyFourHourTime;
+    location_name: string;
+    volunteer_id: number;
+    volunteer_name: string;
+    volunteer_email: string;
+    volunteer_phone: string;
+    holiday_start?: string;
+    holiday_end?: string;
+    holiday_description?: string;
+    assignment_source?: App.Enums.AssignmentSource;
+    assignment_source_label?: string;
+    assigned_by_name?: string;
+    other_volunteers: Array<any>;
+  };
   export type AvailabilityData = {
     day_monday?: Array<App.Enums.AvailabilityHours>;
     day_tuesday?: Array<App.Enums.AvailabilityHours>;
@@ -324,6 +344,7 @@ declare namespace App.Data {
 }
 declare namespace App.Enums {
   export type Appointment = "elder" | "ministerial servant";
+  export type AssignmentIssueReason = "holiday";
   export type AssignmentSource = "self" | "admin";
   export type AvailabilityHours = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23;
   export type CacheKey = "total-users" | "total-locations" | "shift-filled-data" | "outstanding-reports" | "queue-heartbeat" | "scheduler-heartbeat";

@@ -28,6 +28,8 @@ export type InertiaProps = {
   };
   enableUserAvailability?: boolean;
   needsToUpdateAvailability?: boolean;
+  /** Admins only, and only while user availability is enabled. */
+  assignmentIssueCount?: number;
   enableUserLocationChoices?: boolean;
   shiftRemoveConfirmMessage?: string;
   isUnrestricted?: true;

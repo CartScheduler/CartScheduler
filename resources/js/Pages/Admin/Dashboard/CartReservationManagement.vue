@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { usePage } from "@inertiajs/vue3";
 import axios, { isAxiosError } from "axios";
-import { format, parse } from "date-fns";
+import { format, parse, setHours } from "date-fns";
 import { useConfirm } from "primevue";
 import { computed, onMounted, reactive, ref } from "vue";
 import useLocationFilter from "@/Composables/useLocationFilter";
@@ -261,6 +261,14 @@ const locationClasses = (location: Location) => location.freeShifts
 const accordionExpandIndex = ref<number | undefined>(undefined);
 
 onMounted(() => {
+  // `?date=YYYY-MM-DD` opens the dashboard on that day, e.g. from the Assignment issues page.
+  // Changing the date triggers the fetch, so only fetch directly when it stays on today.
+  const requestedDate = new URLSearchParams(window.location.search).get("date");
+  const parsedDate = requestedDate ? parse(requestedDate, "yyyy-MM-dd", new Date()) : undefined;
+  if (parsedDate && !Number.isNaN(parsedDate.getTime())) {
+    date.value = setHours(parsedDate, 12);
+    return;
+  }
   void getShifts();
 });
 </script>

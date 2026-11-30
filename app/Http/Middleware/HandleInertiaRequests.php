@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Actions\GetHolidayAssignmentIssues;
 use App\Actions\UserNeedsToUpdateAvailability;
 use App\Models\User;
 use App\Settings\GeneralSettings;
@@ -23,6 +24,7 @@ class HandleInertiaRequests extends Middleware
     public function __construct(
         private readonly GeneralSettings $settings,
         private readonly UserNeedsToUpdateAvailability $getNeedsToUpdateAvailability,
+        private readonly GetHolidayAssignmentIssues $getHolidayAssignmentIssues,
     ) {}
 
     /**
@@ -65,6 +67,9 @@ class HandleInertiaRequests extends Middleware
         if ($this->settings->enableUserAvailability) {
             $custom['enableUserAvailability'] = true;
             $custom['needsToUpdateAvailability'] = $this->getNeedsToUpdateAvailability->execute($user);
+            if (Gate::check('admin')) {
+                $custom['assignmentIssueCount'] = fn (): int => $this->getHolidayAssignmentIssues->count();
+            }
         }
 
         if ($this->settings->enableUserLocationChoices) {

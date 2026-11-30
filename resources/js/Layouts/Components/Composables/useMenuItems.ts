@@ -39,6 +39,15 @@ export default () => {
         routeName: "admin.dashboard",
         href: route("admin.dashboard"),
       },
+      ...(page.props.enableUserAvailability
+        ? [{
+          label: "Assignment issues",
+          icon: "iconify mdi--account-alert-outline",
+          routeName: "admin.assignment-issues",
+          href: route("admin.assignment-issues"),
+          badge: page.props.assignmentIssueCount ?? 0,
+        }]
+        : []),
       {
         label: "Users",
         icon: "iconify mdi--user-group-outline",

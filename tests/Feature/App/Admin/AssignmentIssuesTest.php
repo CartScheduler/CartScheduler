@@ -1,0 +1,183 @@
+<?php
+
+use App\Actions\GetHolidayAssignmentIssues;
+use App\Enums\AssignmentSource;
+use App\Models\Location;
+use App\Models\Shift;
+use App\Models\User;
+use App\Models\UserVacation;
+use App\Settings\GeneralSettings;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia;
+
+uses(RefreshDatabase::class);
+
+beforeEach(function () {
+    GeneralSettings::fake(['enableUserAvailability' => true]);
+    $this->travelTo('2023-01-02 09:00:00');
+    $this->admin = User::factory()->enabled()->adminRoleUser()->create(['name' => 'Admin Person']);
+    $this->location = Location::factory()
+        ->allPublishers()
+        ->has(Shift::factory()->everyDay9am())
+        ->create(['name' => 'Main Street']);
+    $this->shift = $this->location->shifts->first();
+});
+
+function addHoliday(User $user, string $start, string $end, ?string $description = null): UserVacation
+{
+    $vacation = new UserVacation;
+    $vacation->user_id = $user->id;
+    $vacation->start_date = $start;
+    $vacation->end_date = $end;
+    $vacation->description = $description;
+    $vacation->save();
+
+    return $vacation;
+}
+
+test('an assignment inside a holiday is an assignment issue', function () {
+    $volunteer = User::factory()->enabled()->create();
+    $this->shift->attachUserOnDate($volunteer, '2023-01-10');
+    addHoliday($volunteer, '2023-01-09', '2023-01-12');
+
+    expect(app(GetHolidayAssignmentIssues::class)->count())->toBe(1);
+});
+
+test('the first and last days of a holiday both count', function () {
+    $volunteer = User::factory()->enabled()->create();
+    $this->shift->attachUserOnDate($volunteer, '2023-01-09');
+    $this->shift->attachUserOnDate($volunteer, '2023-01-12');
+    addHoliday($volunteer, '2023-01-09', '2023-01-12');
+
+    expect(app(GetHolidayAssignmentIssues::class)->count())->toBe(2);
+});
+
+test('a one-day holiday on the shift date counts', function () {
+    $volunteer = User::factory()->enabled()->create();
+    $this->shift->attachUserOnDate($volunteer, '2023-01-10');
+    addHoliday($volunteer, '2023-01-10', '2023-01-10');
+
+    expect(app(GetHolidayAssignmentIssues::class)->count())->toBe(1);
+});
+
+test('assignments outside the holiday are not issues', function () {
+    $volunteer = User::factory()->enabled()->create();
+    $this->shift->attachUserOnDate($volunteer, '2023-01-08');
+    $this->shift->attachUserOnDate($volunteer, '2023-01-13');
+    addHoliday($volunteer, '2023-01-09', '2023-01-12');
+
+    expect(app(GetHolidayAssignmentIssues::class)->count())->toBe(0);
+});
+
+test('another volunteer\'s holiday does not make an issue', function () {
+    $volunteer = User::factory()->enabled()->create();
+    $other = User::factory()->enabled()->create();
+    $this->shift->attachUserOnDate($volunteer, '2023-01-10');
+    addHoliday($other, '2023-01-09', '2023-01-12');
+
+    expect(app(GetHolidayAssignmentIssues::class)->count())->toBe(0);
+});
+
+test('past assignments, disabled volunteers, shifts and locations are ignored', function () {
+    $volunteer = User::factory()->enabled()->create();
+    addHoliday($volunteer, '2022-12-20', '2023-01-20');
+    $this->shift->attachUserOnDate($volunteer, '2023-01-01');
+
+    $disabledVolunteer = User::factory()->create(['is_enabled' => false]);
+    addHoliday($disabledVolunteer, '2023-01-09', '2023-01-12');
+    $this->shift->attachUserOnDate($disabledVolunteer, '2023-01-10');
+
+    $disabledShift = Shift::factory()->everyDay9am()->create(['location_id' => $this->location->id, 'is_enabled' => false]);
+    $disabledShift->attachUserOnDate($volunteer, '2023-01-11');
+
+    $disabledLocation = Location::factory()->allPublishers()->has(Shift::factory()->everyDay9am())->create(['is_enabled' => false]);
+    $disabledLocation->shifts->first()->attachUserOnDate($volunteer, '2023-01-12');
+
+    expect(app(GetHolidayAssignmentIssues::class)->count())->toBe(0);
+
+    $this->shift->attachUserOnDate($volunteer, '2023-01-02');
+    expect(app(GetHolidayAssignmentIssues::class)->count())->toBe(1);
+});
+
+test('an issue disappears when the holiday is removed', function () {
+    $volunteer = User::factory()->enabled()->create();
+    $this->shift->attachUserOnDate($volunteer, '2023-01-10');
+    $holiday = addHoliday($volunteer, '2023-01-09', '2023-01-12');
+    expect(app(GetHolidayAssignmentIssues::class)->count())->toBe(1);
+
+    $holiday->delete();
+
+    expect(app(GetHolidayAssignmentIssues::class)->count())->toBe(0);
+});
+
+test('counts issues within the next days', function () {
+    $volunteer = User::factory()->enabled()->create();
+    addHoliday($volunteer, '2023-01-02', '2023-01-31');
+    $this->shift->attachUserOnDate($volunteer, '2023-01-09');
+    $this->shift->attachUserOnDate($volunteer, '2023-01-10');
+
+    expect(app(GetHolidayAssignmentIssues::class)->countWithinDays(7))->toBe(1);
+});
+
+test('the admin page lists issues with their details, nearest first', function () {
+    $volunteer = User::factory()->enabled()->create(['name' => 'Jane Holiday', 'email' => 'jane@example.test', 'mobile_phone' => '0400 000 000']);
+    $colleague = User::factory()->enabled()->create(['name' => 'Bob Colleague']);
+    addHoliday($volunteer, '2023-01-09', '2023-01-17', 'Trip');
+    $this->shift->attachUserOnDate($volunteer, '2023-01-16', $this->admin, AssignmentSource::Admin);
+    $this->shift->attachUserOnDate($volunteer, '2023-01-10');
+    $this->shift->attachUserOnDate($colleague, '2023-01-10');
+
+    $this->actingAs($this->admin)
+        ->get('/admin/assignment-issues')
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('Admin/AssignmentIssues/List')
+            ->has('issues', 2)
+            ->where('issues.0.shift_date', '2023-01-10')
+            ->where('issues.0.volunteer_name', 'Jane Holiday')
+            ->where('issues.0.volunteer_email', 'jane@example.test')
+            ->where('issues.0.volunteer_phone', '0400 000 000')
+            ->where('issues.0.location_name', 'Main Street')
+            ->where('issues.0.reason', 'holiday')
+            ->where('issues.0.holiday_start', '2023-01-09')
+            ->where('issues.0.holiday_end', '2023-01-17')
+            ->where('issues.0.holiday_description', 'Trip')
+            ->where('issues.0.assignment_source', null)
+            ->where('issues.0.other_volunteers', ['Bob Colleague'])
+            ->where('issues.1.shift_date', '2023-01-16')
+            ->where('issues.1.assignment_source', 'admin')
+            ->where('issues.1.assigned_by_name', 'Admin Person')
+            ->where('issues.1.other_volunteers', [])
+            ->where('assignmentIssueCount', 2)
+        );
+});
+
+test('the admin page shows an empty list when there are no issues', function () {
+    $this->actingAs($this->admin)
+        ->get('/admin/assignment-issues')
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->has('issues', 0)
+            ->where('assignmentIssueCount', 0)
+        );
+});
+
+test('the page and the count are not available when user availability is disabled', function () {
+    GeneralSettings::fake(['enableUserAvailability' => false]);
+
+    $this->actingAs($this->admin)->get('/admin/assignment-issues')->assertNotFound();
+
+    $this->actingAs($this->admin)
+        ->get('/admin/exports')
+        ->assertInertia(fn (AssertableInertia $page) => $page->missing('assignmentIssueCount'));
+});
+
+test('non admins cannot see the page or the count', function () {
+    $volunteer = User::factory()->enabled()->create();
+
+    $this->actingAs($volunteer)->get('/admin/assignment-issues')->assertForbidden();
+
+    $this->actingAs($volunteer)
+        ->get('/')
+        ->assertInertia(fn (AssertableInertia $page) => $page->missing('assignmentIssueCount'));
+});
