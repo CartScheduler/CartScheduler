@@ -41,14 +41,14 @@ const provenance = (issue: App.Data.AssignmentIssueData) => {
       an issue leaves this list once the volunteer is moved or removed, or their holiday changes.
     </p>
 
-    <p v-if="issues.length === 0" class="mt-6 font-medium" data-test="no-issues">No assignment issues.</p>
+    <p v-if="issues.length === 0" class="mt-6 font-medium" data-testid="no-issues">No assignment issues.</p>
 
     <ul v-else class="mt-6 flex flex-col">
       <li v-for="(issue, index) in issues"
           :key="issue.id"
           class="grid gap-3 sm:grid-cols-[12rem_1fr_auto]"
           :class="{ 'border-t border-neutral-300/75 dark:border-neutral-800 pt-4 mt-4': index > 0 }"
-          data-test="assignment-issue">
+          data-testid="assignment-issue">
         <div>
           <div class="font-semibold">{{ formatDate(issue.shift_date) }}</div>
           <div class="text-sm">{{ formatTime(issue.start_time) }} – {{ formatTime(issue.end_time) }}</div>

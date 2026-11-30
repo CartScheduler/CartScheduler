@@ -25,11 +25,13 @@ vi.mock("axios", () => ({
   default: {
     get: vi.fn(() => Promise.resolve({ data: shiftsPayload() })),
     delete: vi.fn(() => Promise.resolve({ data: {} })),
+    put: vi.fn(() => Promise.resolve({ data: {} })),
   },
   isAxiosError: () => false,
 }));
 
-vi.stubGlobal("route", vi.fn((name: string) => `/${name}`));
+const route = vi.hoisted(() => vi.fn((name: string) => `/${name}`));
+vi.stubGlobal("route", route);
 
 const volunteer = {
   id: 31,
@@ -38,6 +40,15 @@ const volunteer = {
   gender: "female",
   mobile_phone: "0412 345 678",
 };
+
+const assignLocation = { id: 7, name: "Town Square" };
+const assignShift = { id: 5, start_time: "09:00:00" };
+
+/** What the stubbed volunteer picker emits when its buttons are pressed. */
+const assignPayloads = [
+  { volunteerId: 41, volunteerName: "Holly Away", location: assignLocation, shift: assignShift, isOnHoliday: true },
+  { volunteerId: 42, volunteerName: "Harry Home", location: assignLocation, shift: assignShift, isOnHoliday: false },
+];
 
 const shiftsPayload = () => ({
   locations: [{
@@ -68,7 +79,15 @@ const stubs = {
   Accordion: { template: "<div><slot /></div>" },
   AccordionPanel: { template: "<div><slot name='title' /><slot /></div>" },
   MoveUserField: { template: "<div />" },
-  UserActionsModal: { template: "<div />" },
+  // Stands in for the volunteer picker: one button per payload it should emit.
+  UserActionsModal: {
+    emits: ["assignVolunteer"],
+    setup: () => ({ assignPayloads }),
+    template: `<div>
+      <button v-for="payload in assignPayloads" :key="payload.volunteerId"
+              @click="$emit('assignVolunteer', payload)">Assign {{ payload.volunteerName }}</button>
+    </div>`,
+  },
   PConfirmDialog: { template: "<div />" },
   User: { template: "<div />" },
   EmptySlot: { template: "<div />" },
@@ -179,3 +198,67 @@ describe("CartReservationManagement", () => {
     expect(toast.error).not.toHaveBeenCalled();
   });
 });
+
+describe("CartReservationManagement: assigning a volunteer", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("assigns a volunteer who is not on holiday without asking", async () => {
+    const axios = (await import("axios")).default;
+    await renderManagement();
+
+    await fireEvent.click(screen.getByText("Assign Harry Home"));
+    await flush();
+
+    expect(confirmRequire).not.toHaveBeenCalled();
+    expect(axios.put).toHaveBeenCalledWith("/admin/toggle-shift-for-user", expect.objectContaining({ user: 42, do_reserve: true }));
+  });
+
+  it("asks for confirmation before assigning a volunteer who is on holiday", async () => {
+    const axios = (await import("axios")).default;
+    await renderManagement();
+
+    await fireEvent.click(screen.getByText("Assign Holly Away"));
+    await flush();
+
+    expect(axios.put).not.toHaveBeenCalled();
+    const options = confirmRequire.mock.calls.at(-1)?.[0] as { message: string; header: string; accept: () => void };
+    expect(options.header).toBe("Volunteer is on holiday");
+    expect(options.message).toContain("Holly Away is on holiday");
+
+    options.accept();
+    await flush();
+
+    expect(axios.put).toHaveBeenCalledWith("/admin/toggle-shift-for-user", expect.objectContaining({ user: 41, do_reserve: true }));
+  });
+});
+
+describe("CartReservationManagement: opening on a date", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("loads the date in the ?date= parameter", async () => {
+    window.history.replaceState(null, "", "/admin?date=2030-05-10");
+
+    await renderManagement();
+
+    expect(route).toHaveBeenCalledWith("admin.assigned-shifts", "2030-05-10");
+    expect(route).toHaveBeenCalledTimes(1);
+  });
+
+  it("loads today when the parameter is missing or not a date", async () => {
+    window.history.replaceState(null, "", "/admin?date=not-a-date");
+
+    await renderManagement();
+
+    expect(route).toHaveBeenCalledTimes(1);
+    expect(route).not.toHaveBeenCalledWith("admin.assigned-shifts", "not-a-date");
+  });
+});
+
