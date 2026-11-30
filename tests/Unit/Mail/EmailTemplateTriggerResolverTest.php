@@ -40,7 +40,7 @@ test('shift assignments monthly schedule over several months', function () {
 
     $trigger = app(EmailTemplateTriggerResolver::class)->for('shift-assignments-released');
 
-    expect($trigger->summary)->toBe('Sent on the 1st of each month at 9:00 AM (UTC). Each email covers the next 2 months of shifts.');
+    expect($trigger->summary)->toBe('Sent on the 1st of each month at 9:00 AM (UTC). Each email covers one month of shifts, 2 months ahead.');
 });
 
 test('shift assignments daily schedule', function () {

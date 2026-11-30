@@ -40,7 +40,7 @@ class EmailTemplateTriggerResolver
             $daily => "Sent every day at {$formattedTime} ({$timezone}). Each email covers one day of shifts, {$duration} {$periodLabel} ahead.",
             $period === DBPeriod::Week => "Sent every {$this->formattedReleaseDay($releaseDay)} at {$formattedTime} ({$timezone}). Each email covers one week of shifts, {$duration} {$periodLabel} ahead.",
             $duration === 1 => "Sent on the 1st of each month at {$formattedTime} ({$timezone}). Each email covers the following month's shifts.",
-            default => "Sent on the 1st of each month at {$formattedTime} ({$timezone}). Each email covers the next {$duration} months of shifts.",
+            default => "Sent on the 1st of each month at {$formattedTime} ({$timezone}). Each email covers one month of shifts, {$duration} {$periodLabel} ahead.",
         };
 
         return new EmailTemplateTriggerData(
