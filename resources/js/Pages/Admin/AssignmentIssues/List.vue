@@ -1,16 +1,21 @@
 <script setup lang="ts">
 import { format, parse, parseISO } from "date-fns";
+import { computed, ref } from "vue";
 import WarningBadge from "@/Components/WarningBadge.vue";
 
-defineProps<{
-  issues: App.Data.AssignmentIssueData[];
+type Issue = App.Data.AssignmentIssueData;
+type SortColumn = "shift" | "location" | "volunteer" | "reason" | "provenance";
+type SortDirection = "asc" | "desc";
+
+const { issues } = defineProps<{
+  issues: Issue[];
 }>();
 
 const formatDate = (date: string) => format(parseISO(date), "EEE d MMM yyyy");
 const formatShortDate = (date: string) => format(parseISO(date), "d MMM");
 const formatTime = (time: string) => format(parse(time, "HH:mm:ss", new Date()), "h:mm a");
 
-const holidayRange = (issue: App.Data.AssignmentIssueData) => {
+const holidayRange = (issue: Issue) => {
   if (!issue.holiday_start || !issue.holiday_end) {
     return "";
   }
@@ -19,13 +24,69 @@ const holidayRange = (issue: App.Data.AssignmentIssueData) => {
     : `${formatShortDate(issue.holiday_start)} – ${formatShortDate(issue.holiday_end)}`;
 };
 
-const provenance = (issue: App.Data.AssignmentIssueData) => {
+const provenance = (issue: Issue) => {
   if (!issue.assignment_source_label) {
     return "Unknown";
   }
   return issue.assigned_by_name
     ? `${issue.assignment_source_label} (${issue.assigned_by_name})`
     : issue.assignment_source_label;
+};
+
+/** The shift's date and start time, which sort correctly as text. */
+const shiftKey = (issue: Issue) => `${issue.shift_date} ${issue.start_time}`;
+
+const columns: { key: SortColumn; label: string }[] = [
+  { key: "shift", label: "Shift" },
+  { key: "location", label: "Location" },
+  { key: "volunteer", label: "Volunteer" },
+  { key: "reason", label: "Reason" },
+  { key: "provenance", label: "Assigned" },
+];
+
+const sortValues: Record<SortColumn, (issue: Issue) => string> = {
+  shift: shiftKey,
+  location: (issue) => issue.location_name,
+  volunteer: (issue) => issue.volunteer_name,
+  reason: (issue) => `${issue.reason_label} ${issue.holiday_start ?? ""}`,
+  // Groups by source (Admin, Self-booked, then Unknown last), then by who made the assignment. The leading rank
+  // puts Unknown last; a symbol would not, because localeCompare sorts punctuation before letters.
+  provenance: (issue) => issue.assignment_source_label
+    ? `0 ${issue.assignment_source_label} ${issue.assigned_by_name ?? ""}`
+    : "1",
+};
+
+const sortColumn = ref<SortColumn>("shift");
+const sortDirection = ref<SortDirection>("asc");
+
+const sortBy = (column: SortColumn) => {
+  if (sortColumn.value === column) {
+    sortDirection.value = sortDirection.value === "asc" ? "desc" : "asc";
+    return;
+  }
+  sortColumn.value = column;
+  sortDirection.value = "asc";
+};
+
+const sortedIssues = computed(() => {
+  const sortValue = sortValues[sortColumn.value];
+  const direction = sortDirection.value === "asc" ? 1 : -1;
+
+  return issues
+    .map((issue) => ({ issue, value: sortValue(issue), shift: shiftKey(issue) }))
+    .sort((a, b) => {
+      const byColumn = a.value.localeCompare(b.value, undefined, { sensitivity: "base" });
+      // Rows that tie stay in shift order, nearest first, whichever way the column is sorted.
+      return byColumn !== 0 ? byColumn * direction : a.shift.localeCompare(b.shift);
+    })
+    .map(({ issue }) => issue);
+});
+
+const ariaSort = (column: SortColumn) => {
+  if (sortColumn.value !== column) {
+    return "none";
+  }
+  return sortDirection.value === "asc" ? "ascending" : "descending";
 };
 </script>
 
@@ -44,42 +105,60 @@ const provenance = (issue: App.Data.AssignmentIssueData) => {
 
     <p v-if="issues.length === 0" class="mt-6 font-medium" data-testid="no-issues">No assignment issues.</p>
 
-    <ul v-else class="mt-6 flex flex-col">
-      <li v-for="(issue, index) in issues"
-          :key="issue.id"
-          class="grid gap-3 sm:grid-cols-[12rem_1fr_auto]"
-          :class="{ 'border-t border-neutral-300/75 dark:border-neutral-800 pt-4 mt-4': index > 0 }"
-          data-testid="assignment-issue">
-        <div>
-          <div class="font-semibold">{{ formatDate(issue.shift_date) }}</div>
-          <div class="text-sm">{{ formatTime(issue.start_time) }} – {{ formatTime(issue.end_time) }}</div>
-          <div class="text-sm">{{ issue.location_name }}</div>
-        </div>
-        <div class="text-sm flex flex-col gap-1">
-          <div>
-            <span class="font-semibold text-base">{{ issue.volunteer_name }}</span>
-            <WarningBadge class="ms-2" :label="holidayRange(issue) ? `${issue.reason_label}: ${holidayRange(issue)}` : issue.reason_label" />
-          </div>
-          <div v-if="issue.holiday_description" class="italic">{{ issue.holiday_description }}</div>
-          <div>
-            <a :href="`tel:${issue.volunteer_phone}`">{{ issue.volunteer_phone }}</a>
-            ·
-            <a :href="`mailto:${issue.volunteer_email}`">{{ issue.volunteer_email }}</a>
-          </div>
-          <div>Assigned: {{ provenance(issue) }}</div>
-          <div>
-            Also on this shift:
-            {{ issue.other_volunteers.length ? issue.other_volunteers.join(", ") : "nobody" }}
-          </div>
-        </div>
-        <div class="sm:self-center">
-          <Link :href="route('admin.dashboard', { date: issue.shift_date })"
-                class="inline-flex items-center gap-1 underline">
-            <span class="iconify mdi--account-switch-outline" />
-            Reassign
-          </Link>
-        </div>
-      </li>
-    </ul>
+    <div v-else class="mt-6 overflow-x-auto">
+      <table class="w-full text-sm text-left">
+        <thead class="border-b border-neutral-300/75 dark:border-neutral-700">
+          <tr>
+            <th v-for="column in columns"
+                :key="column.key"
+                scope="col"
+                class="py-2 pe-4 font-semibold whitespace-nowrap"
+                :aria-sort="ariaSort(column.key)">
+              <button type="button"
+                      class="inline-flex items-center gap-1 hover:underline"
+                      :data-testid="`sort-${column.key}`"
+                      @click="sortBy(column.key)">
+                {{ column.label }}
+                <span v-if="sortColumn === column.key"
+                      class="iconify"
+                      :class="sortDirection === 'asc' ? 'mdi--arrow-up' : 'mdi--arrow-down'"
+                      aria-hidden="true" />
+              </button>
+            </th>
+            <th scope="col" class="py-2 pe-4 font-semibold">Also on this shift</th>
+            <th scope="col" class="py-2"><span class="sr-only">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-neutral-300/75 dark:divide-neutral-800">
+          <tr v-for="issue in sortedIssues" :key="issue.id" class="align-top" data-testid="assignment-issue">
+            <td class="py-3 pe-4 whitespace-nowrap">
+              <div class="font-semibold">{{ formatDate(issue.shift_date) }}</div>
+              <div>{{ formatTime(issue.start_time) }} – {{ formatTime(issue.end_time) }}</div>
+            </td>
+            <td class="py-3 pe-4">{{ issue.location_name }}</td>
+            <td class="py-3 pe-4">
+              <div class="font-semibold">{{ issue.volunteer_name }}</div>
+              <div><a :href="`tel:${issue.volunteer_phone}`">{{ issue.volunteer_phone }}</a></div>
+              <div><a :href="`mailto:${issue.volunteer_email}`">{{ issue.volunteer_email }}</a></div>
+            </td>
+            <td class="py-3 pe-4">
+              <WarningBadge :label="holidayRange(issue) ? `${issue.reason_label}: ${holidayRange(issue)}` : issue.reason_label" />
+              <div v-if="issue.holiday_description" class="mt-1 italic">{{ issue.holiday_description }}</div>
+            </td>
+            <td class="py-3 pe-4" data-testid="provenance">{{ provenance(issue) }}</td>
+            <td class="py-3 pe-4">
+              {{ issue.other_volunteers.length ? issue.other_volunteers.join(", ") : "Nobody" }}
+            </td>
+            <td class="py-3 text-right">
+              <Link :href="route('admin.dashboard', { date: issue.shift_date })"
+                    class="inline-flex items-center gap-1 underline whitespace-nowrap">
+                <span class="iconify mdi--account-switch-outline" />
+                Reassign
+              </Link>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
   </div>
 </template>

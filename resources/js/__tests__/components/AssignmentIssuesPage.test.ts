@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/vue";
+import { fireEvent, render, screen, within } from "@testing-library/vue";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import List from "@/Pages/Admin/AssignmentIssues/List.vue";
 import AssignmentIssuesPanel from "@/Pages/Admin/Dashboard/AssignmentIssuesPanel.vue";
@@ -47,9 +47,9 @@ const issueWithout = (...keys: (keyof App.Data.AssignmentIssueData)[]) => {
 };
 
 const HOLIDAY_RANGE = /Holiday: 9 Jan – 17 Jan/;
-const OTHER_VOLUNTEERS = /Also on this shift:\s+Bob Colleague, Carol Colleague/;
 const ONE_DAY_HOLIDAY = /Holiday: 10 Jan$/;
-const NOBODY_ELSE = /Also on this shift:\s+nobody/;
+const EVE_OR_FAY = /Eve|Fay/;
+const SORT_TEST_NAMES = /^(Ann|Bea|Cal|Dee)$/;
 
 const renderList = (issues: App.Data.AssignmentIssueData[]) =>
   render(List, { props: { issues }, global: { stubs, mocks: { route } } });
@@ -78,8 +78,8 @@ describe("Assignment issues page", () => {
     expect(row.getByText("Trip north")).toBeTruthy();
     expect(row.getByText("0400 000 000").getAttribute("href")).toBe("tel:0400 000 000");
     expect(row.getByText("jane@example.test").getAttribute("href")).toBe("mailto:jane@example.test");
-    expect(row.getByText("Assigned: Admin (Admin Person)")).toBeTruthy();
-    expect(row.getByText(OTHER_VOLUNTEERS)).toBeTruthy();
+    expect(row.getByTestId("provenance").textContent).toBe("Admin (Admin Person)");
+    expect(row.getByText("Bob Colleague, Carol Colleague")).toBeTruthy();
   });
 
   it("shows a one-day holiday as a single date", () => {
@@ -91,19 +91,19 @@ describe("Assignment issues page", () => {
   it("shows Unknown provenance for assignments made before it was recorded", () => {
     renderList([issueWithout("assignment_source", "assignment_source_label", "assigned_by_name")]);
 
-    expect(screen.getByText("Assigned: Unknown")).toBeTruthy();
+    expect(screen.getByTestId("provenance").textContent).toBe("Unknown");
   });
 
   it("shows the source alone when the user who assigned the shift has been deleted", () => {
     renderList([issueWithout("assigned_by_name")]);
 
-    expect(screen.getByText("Assigned: Admin")).toBeTruthy();
+    expect(screen.getByTestId("provenance").textContent).toBe("Admin");
   });
 
   it("says nobody else is on the shift when the volunteer is alone", () => {
     renderList([issue({ other_volunteers: [] })]);
 
-    expect(screen.getByText(NOBODY_ELSE)).toBeTruthy();
+    expect(screen.getByText("Nobody")).toBeTruthy();
   });
 
   it("links each issue to the admin dashboard on the shift date", () => {
@@ -111,6 +111,75 @@ describe("Assignment issues page", () => {
 
     const links = screen.getAllByText("Reassign").map((element) => element.closest("a")?.getAttribute("href"));
     expect(links).toEqual(["/admin.dashboard?date=2023-01-10", "/admin.dashboard?date=2023-01-16"]);
+  });
+});
+
+describe("Assignment issues page: sorting", () => {
+  const adminByZed = issue({ id: 1, shift_date: "2023-01-12", assigned_by_name: "Zed Admin", volunteer_name: "Ann" });
+  const adminByAmy = issue({ id: 2, shift_date: "2023-01-11", assigned_by_name: "Amy Admin", volunteer_name: "Cal" });
+  const selfBooked = issue({
+    id: 3,
+    shift_date: "2023-01-10",
+    assignment_source: "self",
+    assignment_source_label: "Self-booked",
+    assigned_by_name: "Bea",
+    volunteer_name: "Bea",
+  });
+  const unknown = issueWithout("assignment_source", "assignment_source_label", "assigned_by_name");
+  unknown.id = 4;
+  unknown.shift_date = "2023-01-09";
+  unknown.volunteer_name = "Dee";
+
+  const renderedIds = () => screen.getAllByTestId("assignment-issue")
+    .map((row) => within(row).getByTestId("provenance").textContent);
+  const header = (key: string) => screen.getByTestId(`sort-${key}`).closest("th") as HTMLElement;
+
+  it("starts in shift order, nearest first", () => {
+    renderList([adminByZed, adminByAmy, selfBooked, unknown]);
+
+    expect(renderedIds()).toEqual(["Unknown", "Self-booked (Bea)", "Admin (Amy Admin)", "Admin (Zed Admin)"]);
+    expect(header("shift").getAttribute("aria-sort")).toBe("ascending");
+  });
+
+  it("groups by provenance, then by who made the assignment, with Unknown last", async () => {
+    renderList([unknown, selfBooked, adminByZed, adminByAmy]);
+
+    await fireEvent.click(screen.getByTestId("sort-provenance"));
+
+    expect(renderedIds()).toEqual(["Admin (Amy Admin)", "Admin (Zed Admin)", "Self-booked (Bea)", "Unknown"]);
+    expect(header("provenance").getAttribute("aria-sort")).toBe("ascending");
+    expect(header("shift").getAttribute("aria-sort")).toBe("none");
+  });
+
+  it("reverses the provenance order on a second click", async () => {
+    renderList([unknown, selfBooked, adminByZed, adminByAmy]);
+
+    await fireEvent.click(screen.getByTestId("sort-provenance"));
+    await fireEvent.click(screen.getByTestId("sort-provenance"));
+
+    expect(renderedIds()).toEqual(["Unknown", "Self-booked (Bea)", "Admin (Zed Admin)", "Admin (Amy Admin)"]);
+    expect(header("provenance").getAttribute("aria-sort")).toBe("descending");
+  });
+
+  it("keeps rows with the same provenance in shift order", async () => {
+    const earlier = issue({ id: 5, shift_date: "2023-01-03", volunteer_name: "Eve" });
+    const later = issue({ id: 6, shift_date: "2023-01-20", volunteer_name: "Fay" });
+    renderList([later, earlier]);
+
+    await fireEvent.click(screen.getByTestId("sort-provenance"));
+
+    const names = screen.getAllByTestId("assignment-issue").map((row) => within(row).getByText(EVE_OR_FAY).textContent);
+    expect(names).toEqual(["Eve", "Fay"]);
+  });
+
+  it("sorts by volunteer name", async () => {
+    renderList([unknown, selfBooked, adminByZed, adminByAmy]);
+
+    await fireEvent.click(screen.getByTestId("sort-volunteer"));
+
+    const names = screen.getAllByTestId("assignment-issue")
+      .map((row) => within(row).getByText(SORT_TEST_NAMES, { selector: "div" }).textContent);
+    expect(names).toEqual(["Ann", "Bea", "Cal", "Dee"]);
   });
 });
 
