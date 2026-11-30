@@ -78,6 +78,7 @@ declare module 'vue' {
     TextEditor: typeof import('./../Components/TextEditor.vue')['default']
     User: typeof import('./../Components/Icons/User.vue')['default']
     UserTableOptionalFields: typeof import('./../Components/UserTableOptionalFields.vue')['default']
+    WarningBadge: typeof import('./../Components/WarningBadge.vue')['default']
   }
   export interface GlobalDirectives {
     Tooltip: typeof import('primevue/tooltip')['default']

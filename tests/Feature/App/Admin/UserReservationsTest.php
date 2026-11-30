@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\ErrorApiResource;
+use App\Enums\AssignmentSource;
 use App\Models\Location;
 use App\Models\Shift;
 use App\Models\ShiftUser;
@@ -416,7 +417,7 @@ test('volunteer can be moved to a different shift', function () {
     $date2 = $date->addDay();
 
     // Add user 1 on shift 1 to the next day
-    $firstShift->users->first()->attachShiftOnDate($firstShift, $date2);
+    $firstShift->users->first()->attachShiftOnDate($firstShift, $date2, $admin, AssignmentSource::Admin);
     $firstShift->refresh();
 
     // Just to be sure we have the correct number of shifts

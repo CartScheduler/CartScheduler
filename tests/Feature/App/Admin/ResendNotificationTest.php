@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\AssignmentSource;
 use App\Enums\NotificationType;
 use App\Models\Location;
 use App\Models\NotificationLog;
@@ -32,7 +33,7 @@ function failedShiftEmailFor(string $shiftDate): array
 {
     $user = User::factory()->userRoleUser()->enabled()->create();
     $shift = Shift::factory()->everyDay9am()->for(Location::factory())->create();
-    $user->attachShiftOnDate($shift, $shiftDate);
+    $user->attachShiftOnDate($shift, $shiftDate, $user, AssignmentSource::SelfBooked);
     $assignment = ShiftUser::query()->where('user_id', $user->id)->firstOrFail();
 
     $log = NotificationLog::factory()->forUser($user)->ofType(NotificationType::ShiftAssignmentsReleased)->failed()->create();

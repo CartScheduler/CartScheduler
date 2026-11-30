@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { usePage } from "@inertiajs/vue3";
+import { router, usePage } from "@inertiajs/vue3";
 import axios, { isAxiosError } from "axios";
-import { format, parse } from "date-fns";
+import { format, isSameDay, parse, setHours } from "date-fns";
 import { useConfirm } from "primevue";
 import { computed, onMounted, reactive, ref } from "vue";
 import useLocationFilter from "@/Composables/useLocationFilter";
@@ -27,6 +27,17 @@ const {
   serverDates,
   getShifts,
 } = useLocationFilter(timezone as Ref<string>, true);
+
+/**
+ * Assigning, moving or removing a volunteer can open or close an Assignment issue. Those changes go through axios,
+ * not an Inertia visit, so ask for the two counts again: the dashboard panel and the badge in the admin menu.
+ */
+const refreshAssignmentIssueCounts = () => {
+  if (!usePage().props.enableUserAvailability) {
+    return;
+  }
+  router.reload({ only: ["assignmentIssues", "assignmentIssueCount"] });
+};
 
 const gridCols = {
   // See tailwind.config.js
@@ -140,6 +151,7 @@ const moveVolunteer = async () => {
   } finally {
     selectedMoveUser.value = undefined;
     await getShifts(false);
+    refreshAssignmentIssueCounts();
     clearTimeout(timeoutId);
     isLoading.value = false;
   }
@@ -150,9 +162,34 @@ type AssignVolunteerPayload = {
   volunteerName: string;
   location: Location;
   shift: Shift;
+  isOnHoliday?: boolean;
 };
 
-const assignVolunteer = async ({ volunteerId, volunteerName, location, shift }: AssignVolunteerPayload) => {
+const assignVolunteer = (payload: AssignVolunteerPayload) => {
+  if (!payload.isOnHoliday) {
+    void doAssignVolunteer(payload);
+    return;
+  }
+  confirm.require({
+    header: "Volunteer is on holiday",
+    group: "manage-volunteer",
+    message: `${payload.volunteerName} is on holiday on ${format(date.value, "EEE d MMM")}. Assign them anyway?`,
+    icon: "iconify mdi--warning-outline",
+    rejectProps: {
+      label: "Cancel",
+      severity: "secondary",
+      outlined: true,
+    },
+    acceptProps: {
+      label: "Assign anyway",
+    },
+    accept: () => {
+      void doAssignVolunteer(payload);
+    },
+  });
+};
+
+const doAssignVolunteer = async ({ volunteerId, volunteerName, location, shift }: AssignVolunteerPayload) => {
   const timeoutId = setTimeout(() => isLoading.value = true, 1000);
 
   try {
@@ -173,6 +210,7 @@ const assignVolunteer = async ({ volunteerId, volunteerName, location, shift }: 
     }
   } finally {
     await getShifts(false);
+    refreshAssignmentIssueCounts();
     clearTimeout(timeoutId);
     isLoading.value = false;
   }
@@ -218,6 +256,7 @@ const removeVolunteer = async () => {
   } finally {
     selectedRemoveUser.value = undefined;
     await getShifts(false);
+    refreshAssignmentIssueCounts();
 
     clearTimeout(timeoutId);
 
@@ -260,8 +299,35 @@ const locationClasses = (location: Location) => location.freeShifts
 
 const accordionExpandIndex = ref<number | undefined>(undefined);
 
+/**
+ * `?date=YYYY-MM-DD` opens the dashboard on that day, e.g. from the Assignment issues page. The parameter is then
+ * removed from the URL, so a refresh after picking another day does not jump back to it.
+ *
+ * Returns true when the date changed. The date watcher then does the fetch; it skips a change to the same day,
+ * so a requested date of today still needs the direct fetch.
+ */
+const applyRequestedDate = (): boolean => {
+  const url = new URL(window.location.href);
+  const requestedDate = url.searchParams.get("date");
+  if (!requestedDate) {
+    return false;
+  }
+
+  url.searchParams.delete("date");
+  router.replace({ url: url.pathname + url.search + url.hash, preserveState: true, preserveScroll: true });
+
+  const parsedDate = parse(requestedDate, "yyyy-MM-dd", new Date());
+  if (Number.isNaN(parsedDate.getTime()) || isSameDay(parsedDate, date.value)) {
+    return false;
+  }
+  date.value = setHours(parsedDate, 12);
+  return true;
+};
+
 onMounted(() => {
-  void getShifts();
+  if (!applyRequestedDate()) {
+    void getShifts();
+  }
 });
 </script>
 

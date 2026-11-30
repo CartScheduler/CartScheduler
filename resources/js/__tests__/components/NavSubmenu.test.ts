@@ -2,6 +2,7 @@ import { render } from "@testing-library/vue";
 import { describe, expect, it, vi } from "vitest";
 import { computed, ref } from "vue";
 import NavSubmenu from "@/Layouts/Components/NavSubmenu.vue";
+import type { MenuItem } from "@/Layouts/Components/Composables/useNavEvents";
 
 vi.mock("@inertiajs/vue3", () => ({
   Link: { props: ["href"], template: "<a :href='href'><slot /></a>" },
@@ -24,7 +25,7 @@ vi.mock("@/Layouts/Components/Composables/useNavEvents", () => ({
   }),
 }));
 
-const item = {
+const item: MenuItem & { submenu: MenuItem[] } = {
   label: "Administration",
   icon: "iconify mdi--cog",
   isDropdown: true,
@@ -34,8 +35,8 @@ const item = {
   ],
 };
 
-const renderSubmenu = () => render(NavSubmenu, {
-  props: { item, popUpPosition: "start" },
+const renderSubmenu = (menuItem = item) => render(NavSubmenu, {
+  props: { item: menuItem, popUpPosition: "start" },
   global: {
     stubs: {
       NavMenuTransition: { template: "<div><slot /></div>" },
@@ -58,5 +59,32 @@ describe("NavSubmenu", () => {
 
     // Transparency without the blur would just make the menu hard to read.
     expect(panel.classList.contains("sm:backdrop-blur-sm")).toBe(true);
+  });
+
+  it("shows a count beside an item that has open items", () => {
+    const { container } = renderSubmenu({
+      ...item,
+      submenu: [
+        { label: "Assignment issues", href: "/admin/assignment-issues", routeName: "admin.assignment-issues", badge: 4 },
+        ...item.submenu,
+      ],
+    });
+
+    const link = container.querySelector("a[href='/admin/assignment-issues']") as HTMLElement;
+    const badge = link.querySelector("[aria-label='4 open']");
+    expect(badge?.textContent?.trim()).toBe("4");
+  });
+
+  it("shows no count when there is nothing open", () => {
+    const { container } = renderSubmenu({
+      ...item,
+      submenu: [
+        { label: "Assignment issues", href: "/admin/assignment-issues", routeName: "admin.assignment-issues", badge: 0 },
+      ],
+    });
+
+    const link = container.querySelector("a[href='/admin/assignment-issues']") as HTMLElement;
+    expect(link.textContent?.trim()).toBe("Assignment issues");
+    expect(link.querySelector("[aria-label$='open']")).toBeNull();
   });
 });

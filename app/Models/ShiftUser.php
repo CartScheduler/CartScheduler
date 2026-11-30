@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\AssignmentSource;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
@@ -20,7 +21,19 @@ class ShiftUser extends Pivot
 
     protected $fillable = [
         'shift_date',
+        'assigned_by',
+        'assignment_source',
     ];
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'assignment_source' => AssignmentSource::class,
+        ];
+    }
 
     public function shift(): BelongsTo
     {
@@ -30,6 +43,14 @@ class ShiftUser extends Pivot
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * The user who made this assignment. Null for assignments made before provenance was recorded.
+     */
+    public function assignedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assigned_by');
     }
 
     public function notificationLogs(): MorphToMany

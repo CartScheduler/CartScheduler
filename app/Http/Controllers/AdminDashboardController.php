@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\GetHolidayAssignmentIssues;
 use App\Actions\GetNotificationStats;
 use App\Actions\GetOutstandingReportCount;
 use App\Actions\GetQueueStatus;
@@ -22,10 +23,12 @@ class AdminDashboardController extends Controller
         GetShiftFilledData $shiftFilledData,
         GetOutstandingReportCount $getOutstandingReportCount,
         GeneralSettings $settings,
+        GetHolidayAssignmentIssues $getHolidayAssignmentIssues,
     ) {
         $canEditSettings = in_array($request->user()->getKey(), $settings->allowedSettingsUsers, true);
 
         return Inertia::render('Admin/Dashboard', [
+            'assignmentIssues' => $settings->enableUserAvailability ? $getHolidayAssignmentIssues->counts() : null,
             // Live (uncached) so failures and queue problems show straight away.
             'notificationStats' => $canEditSettings ? app(GetNotificationStats::class)->execute() : null,
             'queueStatus' => $canEditSettings ? app(GetQueueStatus::class)->execute() : null,

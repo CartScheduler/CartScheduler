@@ -47,5 +47,6 @@ class ExtendedUserData extends Data
         public int|Optional $filled_saturdays,
         #[MapInputName('comments')]
         public string|Optional $availability_comments,
+        public bool|Optional $is_on_holiday,
     ) {}
 }

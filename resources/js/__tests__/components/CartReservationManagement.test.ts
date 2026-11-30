@@ -11,8 +11,16 @@ const toast = vi.hoisted(() => ({
   info: vi.fn(),
 }));
 
+const routerReload = vi.hoisted(() => vi.fn());
+const routerReplace = vi.hoisted(() => vi.fn());
+const pageProps = vi.hoisted(() => ({
+  shiftAvailability: { timezone: "Australia/Melbourne" },
+  enableUserAvailability: true as boolean | undefined,
+}));
+
 vi.mock("@inertiajs/vue3", () => ({
-  usePage: () => ({ props: { shiftAvailability: { timezone: "Australia/Melbourne" } } }),
+  router: { reload: routerReload, replace: routerReplace },
+  usePage: () => ({ props: pageProps }),
 }));
 
 vi.mock("primevue", () => ({
@@ -25,11 +33,13 @@ vi.mock("axios", () => ({
   default: {
     get: vi.fn(() => Promise.resolve({ data: shiftsPayload() })),
     delete: vi.fn(() => Promise.resolve({ data: {} })),
+    put: vi.fn(() => Promise.resolve({ data: {} })),
   },
   isAxiosError: () => false,
 }));
 
-vi.stubGlobal("route", vi.fn((name: string) => `/${name}`));
+const route = vi.hoisted(() => vi.fn((name: string) => `/${name}`));
+vi.stubGlobal("route", route);
 
 const volunteer = {
   id: 31,
@@ -38,6 +48,15 @@ const volunteer = {
   gender: "female",
   mobile_phone: "0412 345 678",
 };
+
+const assignLocation = { id: 7, name: "Town Square" };
+const assignShift = { id: 5, start_time: "09:00:00" };
+
+/** What the stubbed volunteer picker emits when its buttons are pressed. */
+const assignPayloads = [
+  { volunteerId: 41, volunteerName: "Holly Away", location: assignLocation, shift: assignShift, isOnHoliday: true },
+  { volunteerId: 42, volunteerName: "Harry Home", location: assignLocation, shift: assignShift, isOnHoliday: false },
+];
 
 const shiftsPayload = () => ({
   locations: [{
@@ -68,7 +87,15 @@ const stubs = {
   Accordion: { template: "<div><slot /></div>" },
   AccordionPanel: { template: "<div><slot name='title' /><slot /></div>" },
   MoveUserField: { template: "<div />" },
-  UserActionsModal: { template: "<div />" },
+  // Stands in for the volunteer picker: one button per payload it should emit.
+  UserActionsModal: {
+    emits: ["assignVolunteer"],
+    setup: () => ({ assignPayloads }),
+    template: `<div>
+      <button v-for="payload in assignPayloads" :key="payload.volunteerId"
+              @click="$emit('assignVolunteer', payload)">Assign {{ payload.volunteerName }}</button>
+    </div>`,
+  },
   PConfirmDialog: { template: "<div />" },
   User: { template: "<div />" },
   EmptySlot: { template: "<div />" },
@@ -177,5 +204,128 @@ describe("CartReservationManagement", () => {
     expect(axios.delete).toHaveBeenCalledTimes(1);
     expect(toast.warning).toHaveBeenCalledTimes(1);
     expect(toast.error).not.toHaveBeenCalled();
+  });
+});
+
+describe("CartReservationManagement: assigning a volunteer", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("assigns a volunteer who is not on holiday without asking", async () => {
+    const axios = (await import("axios")).default;
+    await renderManagement();
+
+    await fireEvent.click(screen.getByText("Assign Harry Home"));
+    await flush();
+
+    expect(confirmRequire).not.toHaveBeenCalled();
+    expect(axios.put).toHaveBeenCalledWith("/admin/toggle-shift-for-user", expect.objectContaining({ user: 42, do_reserve: true }));
+  });
+
+  it("asks for confirmation before assigning a volunteer who is on holiday", async () => {
+    const axios = (await import("axios")).default;
+    await renderManagement();
+
+    await fireEvent.click(screen.getByText("Assign Holly Away"));
+    await flush();
+
+    expect(axios.put).not.toHaveBeenCalled();
+    const options = confirmRequire.mock.calls.at(-1)?.[0] as { message: string; header: string; accept: () => void };
+    expect(options.header).toBe("Volunteer is on holiday");
+    expect(options.message).toContain("Holly Away is on holiday");
+
+    options.accept();
+    await flush();
+
+    expect(axios.put).toHaveBeenCalledWith("/admin/toggle-shift-for-user", expect.objectContaining({ user: 41, do_reserve: true }));
+  });
+});
+
+describe("CartReservationManagement: opening on a date", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("loads the date in the ?date= parameter, then removes the parameter from the URL", async () => {
+    window.history.replaceState(null, "", "/admin?date=2030-05-10&tab=x");
+
+    await renderManagement();
+
+    expect(route).toHaveBeenCalledWith("admin.assigned-shifts", "2030-05-10");
+    expect(route).toHaveBeenCalledTimes(1);
+    expect(routerReplace).toHaveBeenCalledWith(expect.objectContaining({ url: "/admin?tab=x", preserveState: true }));
+  });
+
+  it("still loads the shifts when the ?date= parameter is today", async () => {
+    // The date watcher ignores a change to the same day, so this case needs the direct fetch.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2030, 4, 10, 9));
+    window.history.replaceState(null, "", "/admin?date=2030-05-10");
+
+    await renderManagement();
+
+    expect(route).toHaveBeenCalledTimes(1);
+    expect(route).toHaveBeenCalledWith("admin.assigned-shifts", "2030-05-10");
+  });
+
+  it("loads today when the parameter is not a date, and removes it", async () => {
+    window.history.replaceState(null, "", "/admin?date=not-a-date");
+
+    await renderManagement();
+
+    expect(route).toHaveBeenCalledTimes(1);
+    expect(route).not.toHaveBeenCalledWith("admin.assigned-shifts", "not-a-date");
+    expect(routerReplace).toHaveBeenCalledWith(expect.objectContaining({ url: "/admin" }));
+  });
+
+  it("leaves the URL alone when there is no ?date= parameter", async () => {
+    await renderManagement();
+
+    expect(route).toHaveBeenCalledTimes(1);
+    expect(routerReplace).not.toHaveBeenCalled();
+  });
+});
+
+describe("CartReservationManagement: assignment issue counts", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    pageProps.enableUserAvailability = true;
+  });
+
+  const expectCountsReloaded = () => expect(routerReload).toHaveBeenCalledWith({ only: ["assignmentIssues", "assignmentIssueCount"] });
+
+  it("reloads the counts after a volunteer is assigned", async () => {
+    await renderManagement();
+
+    await fireEvent.click(screen.getByText("Assign Harry Home"));
+    await flush();
+
+    expectCountsReloaded();
+  });
+
+  it("reloads the counts after a volunteer is removed", async () => {
+    await renderManagement();
+
+    const options = await pressRemove();
+    options.accept();
+    await flush();
+
+    expectCountsReloaded();
+  });
+
+  it("does not reload when user availability is disabled, because there are no counts", async () => {
+    pageProps.enableUserAvailability = undefined;
+    await renderManagement();
+
+    await fireEvent.click(screen.getByText("Assign Harry Home"));
+    await flush();
+
+    expect(routerReload).not.toHaveBeenCalled();
   });
 });
