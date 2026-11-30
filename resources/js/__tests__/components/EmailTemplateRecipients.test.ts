@@ -7,6 +7,7 @@ const nextSendButtonName = /volunteers?$/;
 const nextSendTwoVolunteers = /2 volunteers/;
 const threeShiftsNotEmailed = /3 assigned shifts won't be emailed/;
 const wontBeEmailed = /won't be emailed/;
+const twoShiftsNotEmailed = /2 assigned shifts won't be emailed/;
 
 const ruleText = "Volunteers with shifts in the next Release Period.";
 
@@ -182,5 +183,26 @@ describe("EmailTemplateRecipients", () => {
 
     expect(screen.getByText("No volunteers have shifts in this Release Period yet")).toBeTruthy();
     expect(screen.queryByRole("button", { name: nextSendButtonName })).toBeNull();
+  });
+
+  it("says nobody will be emailed, not that nobody has shifts, when every volunteer is skipped", () => {
+    renderRecipients(preview({
+      recipients: [],
+      already_emailed: [{ name: "Alice Archer", email: "alice@example.com", assignment_count: 2 }],
+    }));
+
+    expect(screen.getByText("No volunteers will be emailed")).toBeTruthy();
+    expect(screen.queryByText("No volunteers have shifts in this Release Period yet")).toBeNull();
+    expect(screen.getByText(twoShiftsNotEmailed)).toBeTruthy();
+  });
+
+  it("says which day the list covers when the Release Period is one day", () => {
+    renderRecipients(preview({
+      period_start: "14 February 2023",
+      period_end: "14 February 2023",
+      period_label: "Tue 14 Feb 2023",
+    }));
+
+    expect(screen.getByText("Based on current assignments on Tue 14 Feb 2023.")).toBeTruthy();
   });
 });

@@ -17,6 +17,9 @@ const notEmailedShiftCount = computed(() => [
   ...props.preview?.already_emailed ?? [],
 ].reduce((total, volunteer) => total + volunteer.assignment_count, 0));
 
+/** Whether anyone has a shift in the Release Period, emailed or not. */
+const hasAssignedVolunteers = computed(() => (props.preview?.recipients.length ?? 0) > 0 || notEmailedShiftCount.value > 0);
+
 const countLabel = (count: number, singular: string, plural: string) => `${count} ${count === 1 ? singular : plural}`;
 </script>
 
@@ -25,7 +28,7 @@ const countLabel = (count: number, singular: string, plural: string) => `${count
     <dt class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Recipients</dt>
     <dd v-if="preview" class="mt-1 text-sm">
       <p v-if="preview.recipients.length === 0" class="font-medium text-neutral-800 dark:text-neutral-200">
-        No volunteers have shifts in this Release Period yet
+        {{ hasAssignedVolunteers ? "No volunteers will be emailed" : "No volunteers have shifts in this Release Period yet" }}
       </p>
       <button v-else
               type="button"
@@ -43,7 +46,7 @@ const countLabel = (count: number, singular: string, plural: string) => `${count
         <WarningBadge :label="`${countLabel(notEmailedShiftCount, 'assigned shift', 'assigned shifts')} won't be emailed`" />
       </button>
       <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
-        Based on current assignments between {{ preview.period_label }}.
+        Based on current assignments {{ preview.period_start === preview.period_end ? "on" : "between" }} {{ preview.period_label }}.
       </p>
       <ReleaseRecipientsDialog v-model:visible="showRecipients"
                                :preview="preview" />

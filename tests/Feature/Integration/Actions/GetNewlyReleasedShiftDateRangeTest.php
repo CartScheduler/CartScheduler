@@ -132,3 +132,22 @@ test('range can be worked out for a given release moment without the clock being
     expect($range['start']->toDateString())->toBe('2023-02-13')
         ->and($range['end']->toDateString())->toBe('2023-02-19');
 });
+
+test('next release skips a day whose release time does not exist because clocks go forward', function () {
+    // Melbourne clocks jump from 02:00 to 03:00 on Sun 4 Oct 2026, so the scheduler never sees 02:30 that day.
+    $this->setConfig(1, DBPeriod::Week, true, 'MON', '02:30');
+    $now = Carbon::parse('2026-10-03 12:00:00', 'Australia/Melbourne');
+
+    $nextRelease = app(GetNewlyReleasedShiftDateRange::class)->nextReleaseAt($now);
+
+    expect($nextRelease->format('Y-m-d H:i T'))->toBe('2026-10-05 02:30 AEDT');
+});
+
+test('next release understands a release time written in 12-hour form', function () {
+    $this->setConfig(1, DBPeriod::Week, true, 'MON', '5:00 PM');
+    $this->travelTo('2023-01-03 08:00:00');
+
+    $nextRelease = app(GetNewlyReleasedShiftDateRange::class)->nextReleaseAt();
+
+    expect($nextRelease->toDateTimeString())->toBe('2023-01-03 17:00:00');
+});

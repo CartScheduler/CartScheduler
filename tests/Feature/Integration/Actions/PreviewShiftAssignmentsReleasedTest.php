@@ -159,3 +159,18 @@ test('no one is listed as on holiday when volunteer availability is switched off
     expect($preview->recipients)->toHaveCount(1)
         ->and($preview->on_holiday)->toBeEmpty();
 });
+
+test('a disabled volunteer\'s shifts during their holiday are listed as disabled, not on holiday', function () {
+    GeneralSettings::fake(['enableUserAvailability' => true]);
+    $volunteer = User::factory()->userRoleUser()->create(['name' => 'Dara Disabled', 'is_enabled' => false]);
+    $volunteer->attachShiftOnDate($this->shift, '2023-02-14', $volunteer, AssignmentSource::SelfBooked);
+    $volunteer->attachShiftOnDate($this->shift, '2023-02-17', $volunteer, AssignmentSource::SelfBooked);
+    UserVacation::factory()->for($volunteer)->create(['start_date' => '2023-02-16', 'end_date' => '2023-02-18']);
+
+    $preview = app(PreviewShiftAssignmentsReleased::class)->execute();
+
+    expect($preview->on_holiday)->toBeEmpty()
+        ->and($preview->disabled_volunteers)->toHaveCount(1)
+        ->and($preview->disabled_volunteers[0]->name)->toBe('Dara Disabled')
+        ->and($preview->disabled_volunteers[0]->assignment_count)->toBe(2);
+});

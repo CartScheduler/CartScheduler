@@ -199,7 +199,7 @@ test('other email templates have no release preview', function () {
         ->assertOk()
         ->assertInertia(fn (AssertableInertia $page) => $page->where('releasePreview', null));
 
-    expect($response->viewData('page')['deferredProps'] ?? [])->toBe([]);
+    expect(collect($response->viewData('page')['deferredProps'] ?? [])->flatten()->all())->not->toContain('releasePreview');
 });
 
 test('allowed admin can update system email template', function () {
@@ -470,3 +470,21 @@ function allowEmailTemplateSettingsUser(User $admin): void
     $generalSettings->allowedSettingsUsers = [$admin->getKey()];
     $generalSettings->save();
 }
+
+test('the release preview loads in its own request, not behind the assignment issue count', function () {
+    $this->withoutVite();
+    GeneralSettings::fake(['enableUserAvailability' => true]);
+
+    $admin = User::factory()->adminRoleUser()->create();
+    allowEmailTemplateSettingsUser($admin);
+
+    $this->seed(EmailTemplateSeeder::class);
+    $template = EmailTemplate::findByKey('shift-assignments-released');
+
+    $response = $this->actingAs($admin)->get("/admin/emails/{$template->id}/edit")->assertOk();
+
+    expect($response->viewData('page')['deferredProps'])->toEqualCanonicalizing([
+        'default' => ['releasePreview'],
+        'assignment-issues' => ['assignmentIssueCount'],
+    ]);
+});

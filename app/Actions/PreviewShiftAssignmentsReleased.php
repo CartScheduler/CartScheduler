@@ -6,7 +6,6 @@ use App\Data\ReleasePreviewRecipientData;
 use App\Data\ShiftAssignmentsReleasedPreviewData;
 use App\Mail\EmailPlaceholderRegistry;
 use App\Models\ShiftUser;
-use App\Models\User;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -22,17 +21,23 @@ readonly class PreviewShiftAssignmentsReleased
         private GetReleasePeriodAssignments $getReleasePeriodAssignments,
     ) {}
 
+    /**
+     * A disabled volunteer's shifts during their Holiday are listed as disabled, not on holiday: the disabled account
+     * is the reason an admin can act on.
+     */
     public function execute(?Carbon $now = null): ShiftAssignmentsReleasedPreviewData
     {
         $sendsAt = $this->getNewlyReleasedShiftDateRange->nextReleaseAt($now);
         $range = $this->getNewlyReleasedShiftDateRange->execute(now: $sendsAt);
         $period = $this->placeholderRegistry->periodVariables($range['start'], $range['end']);
-        [$recipients, $disabledVolunteers] = $this->volunteersWithCounts(
-            $this->getReleasePeriodAssignments->notYetEmailed($range['start'], $range['end'])->get(),
-        )->partition(fn (array $entry) => $entry['user']->is_enabled);
-        $onHoliday = $this->volunteersWithCounts(
-            $this->getReleasePeriodAssignments->onHoliday($range['start'], $range['end'])->get(),
-        );
+        $isEnabled = fn (ShiftUser $assignment): bool => (bool) $assignment->user->is_enabled;
+        [$toEmail, $disabledNotOnHoliday] = $this->getReleasePeriodAssignments
+            ->notYetEmailed($range['start'], $range['end'])->get()->partition($isEnabled);
+        [$enabledOnHoliday, $disabledOnHoliday] = $this->getReleasePeriodAssignments
+            ->onHoliday($range['start'], $range['end'])->get()->partition($isEnabled);
+        $recipients = $this->volunteersWithCounts($toEmail);
+        $disabledVolunteers = $this->volunteersWithCounts($disabledNotOnHoliday->concat($disabledOnHoliday));
+        $onHoliday = $this->volunteersWithCounts($enabledOnHoliday);
         $alreadyEmailed = $this->volunteersWithCounts(
             $this->getReleasePeriodAssignments->alreadyEmailed($range['start'], $range['end'])->get(),
         );
@@ -44,10 +49,10 @@ readonly class PreviewShiftAssignmentsReleased
             period_end: $period['end'],
             period_label: $this->periodLabel($range['start'], $range['end']),
             enabled: filter_var(config('cart-scheduler.shift_assignment_notifications_enabled'), FILTER_VALIDATE_BOOLEAN),
-            recipients: $recipients->pluck('data')->values()->all(),
-            disabled_volunteers: $disabledVolunteers->pluck('data')->values()->all(),
-            on_holiday: $onHoliday->pluck('data')->values()->all(),
-            already_emailed: $alreadyEmailed->pluck('data')->values()->all(),
+            recipients: $recipients->all(),
+            disabled_volunteers: $disabledVolunteers->all(),
+            on_holiday: $onHoliday->all(),
+            already_emailed: $alreadyEmailed->all(),
         );
     }
 
@@ -55,21 +60,18 @@ readonly class PreviewShiftAssignmentsReleased
      * One entry per volunteer, sorted by name, with how many of the given assignments are theirs.
      *
      * @param  EloquentCollection<int, ShiftUser>  $assignments
-     * @return Collection<int, array{user: User, data: ReleasePreviewRecipientData}>
+     * @return Collection<int, ReleasePreviewRecipientData>
      */
     private function volunteersWithCounts(EloquentCollection $assignments): Collection
     {
         return $assignments
             ->groupBy('user_id')
-            ->map(fn (Collection $userAssignments) => [
-                'user' => $userAssignments->first()->user,
-                'data' => new ReleasePreviewRecipientData(
-                    name: $userAssignments->first()->user->name,
-                    email: $userAssignments->first()->user->email,
-                    assignment_count: $userAssignments->count(),
-                ),
-            ])
-            ->sortBy(fn (array $entry) => $entry['data']->name)
+            ->map(fn (Collection $userAssignments) => new ReleasePreviewRecipientData(
+                name: $userAssignments->first()->user->name,
+                email: $userAssignments->first()->user->email,
+                assignment_count: $userAssignments->count(),
+            ))
+            ->sortBy(fn (ReleasePreviewRecipientData $volunteer) => $volunteer->name)
             ->values()
             ->toBase();
     }
