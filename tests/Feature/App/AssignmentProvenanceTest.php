@@ -74,7 +74,7 @@ test('moving a volunteer to another shift records the new assignment as made by 
         ->has(Shift::factory()->everyDay9am())
         ->create();
     $otherShift = $otherLocation->shifts->first();
-    $this->shift->attachUserOnDate($volunteer, $this->date);
+    $this->shift->attachUserOnDate($volunteer, $this->date, $volunteer, AssignmentSource::SelfBooked);
 
     $this->actingAs($admin)->putJson('/admin/move-volunteer-to-shift', [
         'date' => $this->date,
@@ -90,9 +90,9 @@ test('moving a volunteer to another shift records the new assignment as made by 
         ->and($assignment->assignment_source)->toBe(AssignmentSource::Admin);
 });
 
-test('provenance is unknown for assignments made without it', function () {
+test('assignments made before provenance was recorded read as unknown', function () {
     $volunteer = User::factory()->enabled()->create();
-    $this->shift->attachUserOnDate($volunteer, $this->date);
+    ShiftUser::factory()->create(['shift_id' => $this->shift->id, 'user_id' => $volunteer->id, 'shift_date' => $this->date]);
 
     $assignment = ShiftUser::sole();
     expect($assignment->assigned_by)->toBeNull()

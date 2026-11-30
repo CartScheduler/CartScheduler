@@ -119,12 +119,15 @@ class Shift extends Model
         return $users->each(fn ($user) => $this->users()->attach($user, ['shift_date' => $date]));
     }
 
-    public function attachUserOnDate(User|int $user, Carbon|string $date, ?User $assignedBy = null, ?AssignmentSource $source = null): void
+    /**
+     * Provenance is required: NULL is reserved for assignments made before it was recorded.
+     */
+    public function attachUserOnDate(User|int $user, Carbon|string $date, User $assignedBy, AssignmentSource $source): void
     {
         $this->users()->attach($user, [
             'shift_date' => $date,
-            'assigned_by' => $assignedBy?->getKey(),
-            'assignment_source' => $source?->value,
+            'assigned_by' => $assignedBy->getKey(),
+            'assignment_source' => $source->value,
         ]);
     }
 

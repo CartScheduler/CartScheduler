@@ -4,6 +4,7 @@ use App\Actions\GetHolidayAssignmentIssues;
 use App\Enums\AssignmentSource;
 use App\Models\Location;
 use App\Models\Shift;
+use App\Models\ShiftUser;
 use App\Models\User;
 use App\Models\UserVacation;
 use App\Settings\GeneralSettings;
@@ -23,48 +24,36 @@ beforeEach(function () {
     $this->shift = $this->location->shifts->first();
 });
 
-function addHoliday(User $user, string $start, string $end, ?string $description = null): UserVacation
-{
-    $vacation = new UserVacation;
-    $vacation->user_id = $user->id;
-    $vacation->start_date = $start;
-    $vacation->end_date = $end;
-    $vacation->description = $description;
-    $vacation->save();
-
-    return $vacation;
-}
-
 test('an assignment inside a holiday is an assignment issue', function () {
     $volunteer = User::factory()->enabled()->create();
-    $this->shift->attachUserOnDate($volunteer, '2023-01-10');
-    addHoliday($volunteer, '2023-01-09', '2023-01-12');
+    $this->shift->attachUserOnDate($volunteer, '2023-01-10', $this->admin, AssignmentSource::Admin);
+    UserVacation::factory()->for($volunteer)->create(['start_date' => '2023-01-09', 'end_date' => '2023-01-12']);
 
     expect(app(GetHolidayAssignmentIssues::class)->count())->toBe(1);
 });
 
 test('the first and last days of a holiday both count', function () {
     $volunteer = User::factory()->enabled()->create();
-    $this->shift->attachUserOnDate($volunteer, '2023-01-09');
-    $this->shift->attachUserOnDate($volunteer, '2023-01-12');
-    addHoliday($volunteer, '2023-01-09', '2023-01-12');
+    $this->shift->attachUserOnDate($volunteer, '2023-01-09', $this->admin, AssignmentSource::Admin);
+    $this->shift->attachUserOnDate($volunteer, '2023-01-12', $this->admin, AssignmentSource::Admin);
+    UserVacation::factory()->for($volunteer)->create(['start_date' => '2023-01-09', 'end_date' => '2023-01-12']);
 
     expect(app(GetHolidayAssignmentIssues::class)->count())->toBe(2);
 });
 
 test('a one-day holiday on the shift date counts', function () {
     $volunteer = User::factory()->enabled()->create();
-    $this->shift->attachUserOnDate($volunteer, '2023-01-10');
-    addHoliday($volunteer, '2023-01-10', '2023-01-10');
+    $this->shift->attachUserOnDate($volunteer, '2023-01-10', $this->admin, AssignmentSource::Admin);
+    UserVacation::factory()->for($volunteer)->create(['start_date' => '2023-01-10', 'end_date' => '2023-01-10']);
 
     expect(app(GetHolidayAssignmentIssues::class)->count())->toBe(1);
 });
 
 test('assignments outside the holiday are not issues', function () {
     $volunteer = User::factory()->enabled()->create();
-    $this->shift->attachUserOnDate($volunteer, '2023-01-08');
-    $this->shift->attachUserOnDate($volunteer, '2023-01-13');
-    addHoliday($volunteer, '2023-01-09', '2023-01-12');
+    $this->shift->attachUserOnDate($volunteer, '2023-01-08', $this->admin, AssignmentSource::Admin);
+    $this->shift->attachUserOnDate($volunteer, '2023-01-13', $this->admin, AssignmentSource::Admin);
+    UserVacation::factory()->for($volunteer)->create(['start_date' => '2023-01-09', 'end_date' => '2023-01-12']);
 
     expect(app(GetHolidayAssignmentIssues::class)->count())->toBe(0);
 });
@@ -72,37 +61,37 @@ test('assignments outside the holiday are not issues', function () {
 test('another volunteer\'s holiday does not make an issue', function () {
     $volunteer = User::factory()->enabled()->create();
     $other = User::factory()->enabled()->create();
-    $this->shift->attachUserOnDate($volunteer, '2023-01-10');
-    addHoliday($other, '2023-01-09', '2023-01-12');
+    $this->shift->attachUserOnDate($volunteer, '2023-01-10', $this->admin, AssignmentSource::Admin);
+    UserVacation::factory()->for($other)->create(['start_date' => '2023-01-09', 'end_date' => '2023-01-12']);
 
     expect(app(GetHolidayAssignmentIssues::class)->count())->toBe(0);
 });
 
 test('past assignments, disabled volunteers, shifts and locations are ignored', function () {
     $volunteer = User::factory()->enabled()->create();
-    addHoliday($volunteer, '2022-12-20', '2023-01-20');
-    $this->shift->attachUserOnDate($volunteer, '2023-01-01');
+    UserVacation::factory()->for($volunteer)->create(['start_date' => '2022-12-20', 'end_date' => '2023-01-20']);
+    $this->shift->attachUserOnDate($volunteer, '2023-01-01', $this->admin, AssignmentSource::Admin);
 
     $disabledVolunteer = User::factory()->create(['is_enabled' => false]);
-    addHoliday($disabledVolunteer, '2023-01-09', '2023-01-12');
-    $this->shift->attachUserOnDate($disabledVolunteer, '2023-01-10');
+    UserVacation::factory()->for($disabledVolunteer)->create(['start_date' => '2023-01-09', 'end_date' => '2023-01-12']);
+    $this->shift->attachUserOnDate($disabledVolunteer, '2023-01-10', $this->admin, AssignmentSource::Admin);
 
     $disabledShift = Shift::factory()->everyDay9am()->create(['location_id' => $this->location->id, 'is_enabled' => false]);
-    $disabledShift->attachUserOnDate($volunteer, '2023-01-11');
+    $disabledShift->attachUserOnDate($volunteer, '2023-01-11', $this->admin, AssignmentSource::Admin);
 
     $disabledLocation = Location::factory()->allPublishers()->has(Shift::factory()->everyDay9am())->create(['is_enabled' => false]);
-    $disabledLocation->shifts->first()->attachUserOnDate($volunteer, '2023-01-12');
+    $disabledLocation->shifts->first()->attachUserOnDate($volunteer, '2023-01-12', $this->admin, AssignmentSource::Admin);
 
     expect(app(GetHolidayAssignmentIssues::class)->count())->toBe(0);
 
-    $this->shift->attachUserOnDate($volunteer, '2023-01-02');
+    $this->shift->attachUserOnDate($volunteer, '2023-01-02', $this->admin, AssignmentSource::Admin);
     expect(app(GetHolidayAssignmentIssues::class)->count())->toBe(1);
 });
 
 test('an issue disappears when the holiday is removed', function () {
     $volunteer = User::factory()->enabled()->create();
-    $this->shift->attachUserOnDate($volunteer, '2023-01-10');
-    $holiday = addHoliday($volunteer, '2023-01-09', '2023-01-12');
+    $this->shift->attachUserOnDate($volunteer, '2023-01-10', $this->admin, AssignmentSource::Admin);
+    $holiday = UserVacation::factory()->for($volunteer)->create(['start_date' => '2023-01-09', 'end_date' => '2023-01-12']);
     expect(app(GetHolidayAssignmentIssues::class)->count())->toBe(1);
 
     $holiday->delete();
@@ -112,20 +101,23 @@ test('an issue disappears when the holiday is removed', function () {
 
 test('counts issues within the next days', function () {
     $volunteer = User::factory()->enabled()->create();
-    addHoliday($volunteer, '2023-01-02', '2023-01-31');
-    $this->shift->attachUserOnDate($volunteer, '2023-01-09');
-    $this->shift->attachUserOnDate($volunteer, '2023-01-10');
+    UserVacation::factory()->for($volunteer)->create(['start_date' => '2023-01-02', 'end_date' => '2023-01-31']);
+    $this->shift->attachUserOnDate($volunteer, '2023-01-09', $this->admin, AssignmentSource::Admin);
+    $this->shift->attachUserOnDate($volunteer, '2023-01-10', $this->admin, AssignmentSource::Admin);
 
-    expect(app(GetHolidayAssignmentIssues::class)->countWithinDays(7))->toBe(1);
+    expect(app(GetHolidayAssignmentIssues::class)->counts())
+        ->open->toBe(2)
+        ->next_7_days->toBe(1);
 });
 
 test('the admin page lists issues with their details, nearest first', function () {
     $volunteer = User::factory()->enabled()->create(['name' => 'Jane Holiday', 'email' => 'jane@example.test', 'mobile_phone' => '0400 000 000']);
     $colleague = User::factory()->enabled()->create(['name' => 'Bob Colleague']);
-    addHoliday($volunteer, '2023-01-09', '2023-01-17', 'Trip');
+    UserVacation::factory()->for($volunteer)->create(['start_date' => '2023-01-09', 'end_date' => '2023-01-17', 'description' => 'Trip']);
     $this->shift->attachUserOnDate($volunteer, '2023-01-16', $this->admin, AssignmentSource::Admin);
-    $this->shift->attachUserOnDate($volunteer, '2023-01-10');
-    $this->shift->attachUserOnDate($colleague, '2023-01-10');
+    // Made before provenance was recorded, so its source is unknown.
+    ShiftUser::factory()->create(['shift_id' => $this->shift->id, 'user_id' => $volunteer->id, 'shift_date' => '2023-01-10']);
+    $this->shift->attachUserOnDate($colleague, '2023-01-10', $this->admin, AssignmentSource::Admin);
 
     $this->actingAs($this->admin)
         ->get('/admin/assignment-issues')
@@ -184,9 +176,9 @@ test('non admins cannot see the page or the count', function () {
 
 test('the admin dashboard shows the open count and the count for the next 7 days', function () {
     $volunteer = User::factory()->enabled()->create();
-    addHoliday($volunteer, '2023-01-02', '2023-01-31');
-    $this->shift->attachUserOnDate($volunteer, '2023-01-05');
-    $this->shift->attachUserOnDate($volunteer, '2023-01-20');
+    UserVacation::factory()->for($volunteer)->create(['start_date' => '2023-01-02', 'end_date' => '2023-01-31']);
+    $this->shift->attachUserOnDate($volunteer, '2023-01-05', $this->admin, AssignmentSource::Admin);
+    $this->shift->attachUserOnDate($volunteer, '2023-01-20', $this->admin, AssignmentSource::Admin);
 
     $this->actingAs($this->admin)
         ->get('/admin')

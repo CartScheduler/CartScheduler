@@ -7,7 +7,6 @@ use App\Actions\GetNotificationStats;
 use App\Actions\GetOutstandingReportCount;
 use App\Actions\GetQueueStatus;
 use App\Actions\GetShiftFilledData;
-use App\Data\AssignmentIssueCountsData;
 use App\Data\FilledShiftData;
 use App\Enums\CacheKey;
 use App\Models\Location;
@@ -30,12 +29,7 @@ class AdminDashboardController extends Controller
 
         return Inertia::render('Admin/Dashboard', [
             // Live (uncached): an issue must leave the panel as soon as it is resolved.
-            'assignmentIssues' => $settings->enableUserAvailability
-                ? new AssignmentIssueCountsData(
-                    open: $getHolidayAssignmentIssues->count(),
-                    next_7_days: $getHolidayAssignmentIssues->countWithinDays(7),
-                )
-                : null,
+            'assignmentIssues' => $settings->enableUserAvailability ? $getHolidayAssignmentIssues->counts() : null,
             // Live (uncached) so failures and queue problems show straight away.
             'notificationStats' => $canEditSettings ? app(GetNotificationStats::class)->execute() : null,
             'queueStatus' => $canEditSettings ? app(GetQueueStatus::class)->execute() : null,

@@ -2,6 +2,7 @@
 
 namespace App\Actions;
 
+use App\Data\AssignmentIssueCountsData;
 use App\Models\ShiftUser;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -37,11 +38,58 @@ class GetHolidayAssignmentIssues
         return $this->query()->count();
     }
 
-    public function countWithinDays(int $days): int
+    /**
+     * The open count and the count within the next $days days, in one query.
+     */
+    public function counts(int $days = 7): AssignmentIssueCountsData
     {
-        return $this->query()
-            ->whereDate('shift_user.shift_date', '<=', Carbon::today()->addDays($days)->toDateString())
-            ->count();
+        $row = $this->query()
+            ->toBase()
+            ->select([])
+            ->selectRaw('COUNT(*) AS open')
+            ->selectRaw('COUNT(CASE WHEN shift_user.shift_date <= ? THEN 1 END) AS within_days', [today()->addDays($days)->toDateString()])
+            ->first();
+
+        return new AssignmentIssueCountsData(
+            open: (int) $row->open,
+            next_7_days: (int) $row->within_days,
+        );
+    }
+
+    /**
+     * The names of everyone on each issue's shift, apart from the issue's own volunteer, fetched in one query.
+     *
+     * @param  Collection<int, ShiftUser>  $issues
+     * @return array<int, string[]> keyed by the issue's shift_user id
+     */
+    public function otherVolunteersFor(Collection $issues): array
+    {
+        if ($issues->isEmpty()) {
+            return [];
+        }
+
+        $shiftKey = static fn (ShiftUser $assignment): string => $assignment->shift_id.'|'.Carbon::parse($assignment->shift_date)->toDateString();
+
+        $assignmentsByShift = ShiftUser::query()
+            ->with('user:id,name')
+            ->where(fn (Builder $query) => $issues
+                ->unique($shiftKey)
+                ->each(fn (ShiftUser $issue) => $query->orWhere(fn (Builder $query) => $query
+                    ->where('shift_id', $issue->shift_id)
+                    ->where('shift_date', Carbon::parse($issue->shift_date)->toDateString()))))
+            ->get()
+            ->groupBy($shiftKey);
+
+        return $issues
+            ->mapWithKeys(fn (ShiftUser $issue) => [
+                $issue->id => $assignmentsByShift->get($shiftKey($issue), collect())
+                    ->reject(fn (ShiftUser $assignment) => $assignment->user_id === $issue->user_id)
+                    ->map(fn (ShiftUser $assignment) => $assignment->user->name)
+                    ->sort()
+                    ->values()
+                    ->all(),
+            ])
+            ->all();
     }
 
     /**
@@ -57,7 +105,8 @@ class GetHolidayAssignmentIssues
             ->where('shifts.is_enabled', true)
             ->where('locations.is_enabled', true)
             ->where('users.is_enabled', true)
-            ->whereDate('shift_user.shift_date', '>=', Carbon::today()->toDateString())
+            // shift_date is a DATE column with its own index: compare it directly so the index is used.
+            ->where('shift_user.shift_date', '>=', today()->toDateString())
             ->whereExists(fn (QueryBuilder $query) => $query
                 ->selectRaw('1')
                 ->from('user_vacations')
