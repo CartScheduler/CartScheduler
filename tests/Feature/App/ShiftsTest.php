@@ -303,6 +303,26 @@ test('available shifts released beginning of month for three month duration', fu
         ->assertJsonHasKeys('freeShifts', '2023-01-25', '2023-04-30');
 });
 
+test('months released earlier stay bookable on the first before the release time', function () {
+    $this->setConfig(2, DBPeriod::Month, false, 'MON', '12:00');
+
+    $startDate = generateDBData('2023-02-01 11:59:59');
+
+    $user = ShiftUser::with('user')->first()->user;
+
+    // The 1 Jan release opened March; April opens at midday.
+    $this->travelTo($startDate);
+    $this->actingAs($user)->getJson("/shifts/{$startDate->toDateString()}")
+        ->assertJsonFragment(['maxDateReservation' => '2023-03-31'])
+        ->assertJsonHasKeys('freeShifts', '2023-02-01', '2023-03-31')
+        ->assertJsonMissingPath('freeShifts.2023-04-01');
+
+    $this->travelTo($startDate->midDay());
+    $this->actingAs($user)->getJson("/shifts/{$startDate->toDateString()}")
+        ->assertJsonFragment(['maxDateReservation' => '2023-04-30'])
+        ->assertJsonHasKeys('freeShifts', '2023-02-01', '2023-04-30');
+});
+
 test('not enabled user cannot see shifts', function () {
     $this->setConfig(3, DBPeriod::Month, false, 'MON', '00:00');
 
