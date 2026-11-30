@@ -142,7 +142,8 @@ test('the admin page lists issues with their details, nearest first', function (
             ->where('issues.1.assignment_source', 'admin')
             ->where('issues.1.assigned_by_name', 'Admin Person')
             ->where('issues.1.other_volunteers', [])
-            ->where('assignmentIssueCount', 2)
+            ->missing('assignmentIssueCount')
+            ->loadDeferredProps('assignment-issues', fn (AssertableInertia $reload) => $reload->where('assignmentIssueCount', 2))
         );
 });
 
@@ -152,7 +153,7 @@ test('the admin page shows an empty list when there are no issues', function () 
         ->assertOk()
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->has('issues', 0)
-            ->where('assignmentIssueCount', 0)
+            ->loadDeferredProps('assignment-issues', fn (AssertableInertia $reload) => $reload->where('assignmentIssueCount', 0))
         );
 });
 

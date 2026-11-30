@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Settings\GeneralSettings;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -68,7 +69,7 @@ class HandleInertiaRequests extends Middleware
             $custom['enableUserAvailability'] = true;
             $custom['needsToUpdateAvailability'] = $this->getNeedsToUpdateAvailability->execute($user);
             if (Gate::check('admin')) {
-                $custom['assignmentIssueCount'] = fn (): int => $this->getHolidayAssignmentIssues->count();
+                $custom['assignmentIssueCount'] = Inertia::defer(fn (): int => $this->getHolidayAssignmentIssues->count(), 'assignment-issues');
             }
         }
 
