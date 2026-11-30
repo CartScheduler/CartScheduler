@@ -37,6 +37,7 @@ class AssignmentIssueData extends Data
         public ?AssignmentSource $assignment_source,
         public ?string $assignment_source_label,
         public ?string $assigned_by_name,
+        #[LiteralTypeScriptType('string[]')]
         public array $other_volunteers,
     ) {}
 

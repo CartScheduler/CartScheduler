@@ -3,6 +3,10 @@ declare namespace App.Data {
     id: number;
     name: string;
   };
+  export type AssignmentIssueCountsData = {
+    open: number;
+    next_7_days: number;
+  };
   export type AssignmentIssueData = {
     id: number;
     reason: App.Enums.AssignmentIssueReason;
@@ -21,7 +25,7 @@ declare namespace App.Data {
     assignment_source?: App.Enums.AssignmentSource;
     assignment_source_label?: string;
     assigned_by_name?: string;
-    other_volunteers: Array<any>;
+    other_volunteers: string[];
   };
   export type AvailabilityData = {
     day_monday?: Array<App.Enums.AvailabilityHours>;

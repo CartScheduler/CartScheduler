@@ -181,3 +181,35 @@ test('non admins cannot see the page or the count', function () {
         ->get('/')
         ->assertInertia(fn (AssertableInertia $page) => $page->missing('assignmentIssueCount'));
 });
+
+test('the admin dashboard shows the open count and the count for the next 7 days', function () {
+    $volunteer = User::factory()->enabled()->create();
+    addHoliday($volunteer, '2023-01-02', '2023-01-31');
+    $this->shift->attachUserOnDate($volunteer, '2023-01-05');
+    $this->shift->attachUserOnDate($volunteer, '2023-01-20');
+
+    $this->actingAs($this->admin)
+        ->get('/admin')
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('assignmentIssues.open', 2)
+            ->where('assignmentIssues.next_7_days', 1)
+        );
+});
+
+test('the admin dashboard shows zero counts when there are no issues', function () {
+    $this->actingAs($this->admin)
+        ->get('/admin')
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('assignmentIssues.open', 0)
+            ->where('assignmentIssues.next_7_days', 0)
+        );
+});
+
+test('the admin dashboard has no assignment issues panel when user availability is disabled', function () {
+    GeneralSettings::fake(['enableUserAvailability' => false]);
+
+    $this->actingAs($this->admin)
+        ->get('/admin')
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('assignmentIssues', null));
+});

@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { Link, usePoll } from "@inertiajs/vue3";
+import AssignmentIssuesPanel from "@/Pages/Admin/Dashboard/AssignmentIssuesPanel.vue";
 import CartReservationManagement from "@/Pages/Admin/Dashboard/CartReservationManagement.vue";
 import FilledShiftsChart from "@/Pages/Admin/Dashboard/FilledShiftsChart.vue";
 import NotificationsPanel from "@/Pages/Admin/Dashboard/NotificationsPanel.vue";
 import QueueStatusPanel from "@/Pages/Admin/Dashboard/QueueStatusPanel.vue";
 import Tags from "@/Pages/Admin/Dashboard/Tags.vue";
 
-const { notificationStats = null, queueStatus = null } = defineProps<{
+const { notificationStats = null, queueStatus = null, assignmentIssues = null } = defineProps<{
   totalUsers: number;
   totalLocations: number;
   shiftFilledData: App.Data.FilledShiftData[];
@@ -14,6 +15,8 @@ const { notificationStats = null, queueStatus = null } = defineProps<{
   /** Only sent to admins on the Settings list. */
   notificationStats?: App.Data.NotificationStatsData | null;
   queueStatus?: App.Data.QueueStatusData | null;
+  /** Only sent while user availability is enabled. */
+  assignmentIssues?: App.Data.AssignmentIssueCountsData | null;
 }>();
 
 // Keep the queue and notification panels current without reloading the rest of the page.
@@ -29,6 +32,8 @@ if (notificationStats || queueStatus) {
   </PageHeader>
   <div class="">
     <div class="grid gap-3 sm:grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
+      <AssignmentIssuesPanel v-if="assignmentIssues" :counts="assignmentIssues" />
+
       <Link :href="route('admin.reports.index')"
             class="card grid grid-cols-[2fr_3fr] gap-4 items-center cursor-pointer subtle-zoom transition-[transform,background-color,color] duration-300">
         <div class="text-6xl font-semibold justify-self-center">{{ outstandingReports }}</div>
