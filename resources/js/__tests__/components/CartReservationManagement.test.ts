@@ -12,13 +12,14 @@ const toast = vi.hoisted(() => ({
 }));
 
 const routerReload = vi.hoisted(() => vi.fn());
+const routerReplace = vi.hoisted(() => vi.fn());
 const pageProps = vi.hoisted(() => ({
   shiftAvailability: { timezone: "Australia/Melbourne" },
   enableUserAvailability: true as boolean | undefined,
 }));
 
 vi.mock("@inertiajs/vue3", () => ({
-  router: { reload: routerReload },
+  router: { reload: routerReload, replace: routerReplace },
   usePage: () => ({ props: pageProps }),
 }));
 
@@ -247,25 +248,47 @@ describe("CartReservationManagement: opening on a date", () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     window.history.replaceState(null, "", "/");
   });
 
-  it("loads the date in the ?date= parameter", async () => {
-    window.history.replaceState(null, "", "/admin?date=2030-05-10");
+  it("loads the date in the ?date= parameter, then removes the parameter from the URL", async () => {
+    window.history.replaceState(null, "", "/admin?date=2030-05-10&tab=x");
 
     await renderManagement();
 
     expect(route).toHaveBeenCalledWith("admin.assigned-shifts", "2030-05-10");
     expect(route).toHaveBeenCalledTimes(1);
+    expect(routerReplace).toHaveBeenCalledWith(expect.objectContaining({ url: "/admin?tab=x", preserveState: true }));
   });
 
-  it("loads today when the parameter is missing or not a date", async () => {
+  it("still loads the shifts when the ?date= parameter is today", async () => {
+    // The date watcher ignores a change to the same day, so this case needs the direct fetch.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2030, 4, 10, 9));
+    window.history.replaceState(null, "", "/admin?date=2030-05-10");
+
+    await renderManagement();
+
+    expect(route).toHaveBeenCalledTimes(1);
+    expect(route).toHaveBeenCalledWith("admin.assigned-shifts", "2030-05-10");
+  });
+
+  it("loads today when the parameter is not a date, and removes it", async () => {
     window.history.replaceState(null, "", "/admin?date=not-a-date");
 
     await renderManagement();
 
     expect(route).toHaveBeenCalledTimes(1);
     expect(route).not.toHaveBeenCalledWith("admin.assigned-shifts", "not-a-date");
+    expect(routerReplace).toHaveBeenCalledWith(expect.objectContaining({ url: "/admin" }));
+  });
+
+  it("leaves the URL alone when there is no ?date= parameter", async () => {
+    await renderManagement();
+
+    expect(route).toHaveBeenCalledTimes(1);
+    expect(routerReplace).not.toHaveBeenCalled();
   });
 });
 

@@ -33,8 +33,7 @@ class GetAvailableUsersForShift
                 ->addSelect(['num_sundays', 'num_mondays', 'num_tuesdays', 'num_wednesdays', 'num_thursdays', 'num_fridays', 'num_saturdays', 'comments'])
                 ->tap(fn (Builder $query) => $this->getDayCounts($query, $date))
                 ->leftJoin(table: 'user_availabilities', first: 'users.id', operator: '=', second: 'user_availabilities.user_id')
-                // Shown as an "On holiday" label, so admins notice when they list everyone (showAll).
-                ->selectRaw('EXISTS (SELECT 1 FROM user_vacations WHERE user_vacations.user_id = users.id AND DATE(user_vacations.start_date) <= ? AND DATE(user_vacations.end_date) >= ?) AS is_on_holiday', [$date->toDateString(), $date->toDateString()])
+                ->tap(fn (Builder $query) => $this->selectIsOnHoliday($query, $date))
             )
             ->leftJoinSub(
                 query: DB::query()
@@ -104,6 +103,18 @@ class GetAvailableUsersForShift
                 ->where('users.appointment', '=', Appointment::MinisterialServant->value)
             )
             ->get();
+    }
+
+    /**
+     * Adds is_on_holiday: whether the volunteer has a Holiday on the shift date. The admin UI shows it as an
+     * "On holiday" label, so admins notice it when they list everyone (showAll).
+     */
+    private function selectIsOnHoliday(Builder $query, Carbon $date): void
+    {
+        $query->selectRaw(
+            'EXISTS (SELECT 1 FROM user_vacations WHERE user_vacations.user_id = users.id AND DATE(user_vacations.start_date) <= ? AND DATE(user_vacations.end_date) >= ?) AS is_on_holiday',
+            [$date->toDateString(), $date->toDateString()],
+        );
     }
 
     private function queryIsAvailableOnDayOfWeek(Builder $query, string $date): void

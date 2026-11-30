@@ -39,7 +39,8 @@ class GetHolidayAssignmentIssues
     }
 
     /**
-     * The open count and the count within the next $days days, in one query.
+     * The open count and the count within the next $days days, in one query. The window includes today, so 7 days
+     * means today and the 6 days after it. Never cache this: an issue must leave the counts as soon as it is resolved.
      */
     public function counts(int $days = 7): AssignmentIssueCountsData
     {
@@ -47,7 +48,7 @@ class GetHolidayAssignmentIssues
             ->toBase()
             ->select([])
             ->selectRaw('COUNT(*) AS open')
-            ->selectRaw('COUNT(CASE WHEN shift_user.shift_date <= ? THEN 1 END) AS within_days', [today()->addDays($days)->toDateString()])
+            ->selectRaw('COUNT(CASE WHEN shift_user.shift_date <= ? THEN 1 END) AS within_days', [today()->addDays($days - 1)->toDateString()])
             ->first();
 
         return new AssignmentIssueCountsData(
@@ -93,6 +94,9 @@ class GetHolidayAssignmentIssues
     }
 
     /**
+     * shift_date is a DATE column with its own index, so it is compared directly to keep the index usable. Holidays
+     * are whole days stored as start-of-day and end-of-day times, so their DATE() is compared, not the times.
+     *
      * @return Builder<ShiftUser>
      */
     public function query(): Builder
@@ -105,13 +109,11 @@ class GetHolidayAssignmentIssues
             ->where('shifts.is_enabled', true)
             ->where('locations.is_enabled', true)
             ->where('users.is_enabled', true)
-            // shift_date is a DATE column with its own index: compare it directly so the index is used.
             ->where('shift_user.shift_date', '>=', today()->toDateString())
             ->whereExists(fn (QueryBuilder $query) => $query
                 ->selectRaw('1')
                 ->from('user_vacations')
                 ->whereColumn('user_vacations.user_id', 'shift_user.user_id')
-                // Holidays are whole days: compare dates, not the stored start-of-day/end-of-day times.
                 ->whereRaw('DATE(user_vacations.start_date) <= shift_user.shift_date')
                 ->whereRaw('DATE(user_vacations.end_date) >= shift_user.shift_date'));
     }

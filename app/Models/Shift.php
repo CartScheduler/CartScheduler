@@ -10,9 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
-use InvalidArgumentException;
 use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Traits\LogsActivity;
 
@@ -104,19 +102,6 @@ class Shift extends Model
     public function getUsersOnDate(Carbon|string $date): BelongsToMany
     {
         return $this->users()->wherePivot('shift_date', is_string($date) ? $date : $date->toDateString());
-    }
-
-    /**
-     * @param  Collection<int, User|int>  $users
-     */
-    public function attachUsersOnDate(Collection $users, Carbon|string $date): Collection
-    {
-        $isValid = $users->where(fn ($user) => is_numeric($user->id) || $user instanceof User)->count();
-        if ($isValid > 0 && $isValid !== $users->count()) {
-            throw new InvalidArgumentException('The collection must contain only numeric IDs or persisted User instances');
-        }
-
-        return $users->each(fn ($user) => $this->users()->attach($user, ['shift_date' => $date]));
     }
 
     /**

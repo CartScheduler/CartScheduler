@@ -99,15 +99,17 @@ test('an issue disappears when the holiday is removed', function () {
     expect(app(GetHolidayAssignmentIssues::class)->count())->toBe(0);
 });
 
-test('counts issues within the next days', function () {
+test('the next 7 days are today and the 6 days after it', function () {
     $volunteer = User::factory()->enabled()->create();
     UserVacation::factory()->for($volunteer)->create(['start_date' => '2023-01-02', 'end_date' => '2023-01-31']);
+    // Today is Monday 2023-01-02, so the window ends on Sunday 2023-01-08.
+    $this->shift->attachUserOnDate($volunteer, '2023-01-02', $this->admin, AssignmentSource::Admin);
+    $this->shift->attachUserOnDate($volunteer, '2023-01-08', $this->admin, AssignmentSource::Admin);
     $this->shift->attachUserOnDate($volunteer, '2023-01-09', $this->admin, AssignmentSource::Admin);
-    $this->shift->attachUserOnDate($volunteer, '2023-01-10', $this->admin, AssignmentSource::Admin);
 
     expect(app(GetHolidayAssignmentIssues::class)->counts())
-        ->open->toBe(2)
-        ->next_7_days->toBe(1);
+        ->open->toBe(3)
+        ->next_7_days->toBe(2);
 });
 
 test('the admin page lists issues with their details, nearest first', function () {

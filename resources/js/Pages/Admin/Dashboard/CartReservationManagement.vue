@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { router, usePage } from "@inertiajs/vue3";
 import axios, { isAxiosError } from "axios";
-import { format, parse, setHours } from "date-fns";
+import { format, isSameDay, parse, setHours } from "date-fns";
 import { useConfirm } from "primevue";
 import { computed, onMounted, reactive, ref } from "vue";
 import useLocationFilter from "@/Composables/useLocationFilter";
@@ -299,16 +299,35 @@ const locationClasses = (location: Location) => location.freeShifts
 
 const accordionExpandIndex = ref<number | undefined>(undefined);
 
-onMounted(() => {
-  // `?date=YYYY-MM-DD` opens the dashboard on that day, e.g. from the Assignment issues page.
-  // Changing the date triggers the fetch, so only fetch directly when it stays on today.
-  const requestedDate = new URLSearchParams(window.location.search).get("date");
-  const parsedDate = requestedDate ? parse(requestedDate, "yyyy-MM-dd", new Date()) : undefined;
-  if (parsedDate && !Number.isNaN(parsedDate.getTime())) {
-    date.value = setHours(parsedDate, 12);
-    return;
+/**
+ * `?date=YYYY-MM-DD` opens the dashboard on that day, e.g. from the Assignment issues page. The parameter is then
+ * removed from the URL, so a refresh after picking another day does not jump back to it.
+ *
+ * Returns true when the date changed. The date watcher then does the fetch; it skips a change to the same day,
+ * so a requested date of today still needs the direct fetch.
+ */
+const applyRequestedDate = (): boolean => {
+  const url = new URL(window.location.href);
+  const requestedDate = url.searchParams.get("date");
+  if (!requestedDate) {
+    return false;
   }
-  void getShifts();
+
+  url.searchParams.delete("date");
+  router.replace({ url: url.pathname + url.search + url.hash, preserveState: true, preserveScroll: true });
+
+  const parsedDate = parse(requestedDate, "yyyy-MM-dd", new Date());
+  if (Number.isNaN(parsedDate.getTime()) || isSameDay(parsedDate, date.value)) {
+    return false;
+  }
+  date.value = setHours(parsedDate, 12);
+  return true;
+};
+
+onMounted(() => {
+  if (!applyRequestedDate()) {
+    void getShifts();
+  }
 });
 </script>
 

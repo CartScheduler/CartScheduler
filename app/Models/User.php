@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\AssignmentSource;
 use App\Models\Traits\User\AttachesSpouse;
 use App\Models\Traits\User\RevokesUserAccess;
 use App\Models\Traits\User\SendsWelcomeEmail;
@@ -168,9 +169,16 @@ class User extends Authenticatable
         return $this->shifts()->wherePivot('shift_date', is_string($date) ? $date : $date->toDateString());
     }
 
-    public function attachShiftOnDate(Shift|int $shift, Carbon|string $date): void
+    /**
+     * Provenance is required: NULL is reserved for assignments made before it was recorded.
+     */
+    public function attachShiftOnDate(Shift|int $shift, Carbon|string $date, User $assignedBy, AssignmentSource $source): void
     {
-        $this->shifts()->attach($shift, ['shift_date' => $date]);
+        $this->shifts()->attach($shift, [
+            'shift_date' => $date,
+            'assigned_by' => $assignedBy->getKey(),
+            'assignment_source' => $source->value,
+        ]);
     }
 
     public function detachShiftOnDate(Shift|int $shift, Carbon|string $date): int

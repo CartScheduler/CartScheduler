@@ -28,7 +28,6 @@ class AdminDashboardController extends Controller
         $canEditSettings = in_array($request->user()->getKey(), $settings->allowedSettingsUsers, true);
 
         return Inertia::render('Admin/Dashboard', [
-            // Live (uncached): an issue must leave the panel as soon as it is resolved.
             'assignmentIssues' => $settings->enableUserAvailability ? $getHolidayAssignmentIssues->counts() : null,
             // Live (uncached) so failures and queue problems show straight away.
             'notificationStats' => $canEditSettings ? app(GetNotificationStats::class)->execute() : null,
