@@ -129,6 +129,7 @@ declare namespace App.Data {
     filled_fridays?: number;
     filled_saturdays?: number;
     availability_comments?: string;
+    is_on_holiday?: boolean;
   };
   export type FailedJobData = {
     uuid: string;

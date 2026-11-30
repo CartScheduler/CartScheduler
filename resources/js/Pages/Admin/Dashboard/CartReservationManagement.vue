@@ -150,9 +150,34 @@ type AssignVolunteerPayload = {
   volunteerName: string;
   location: Location;
   shift: Shift;
+  isOnHoliday?: boolean;
 };
 
-const assignVolunteer = async ({ volunteerId, volunteerName, location, shift }: AssignVolunteerPayload) => {
+const assignVolunteer = (payload: AssignVolunteerPayload) => {
+  if (!payload.isOnHoliday) {
+    void doAssignVolunteer(payload);
+    return;
+  }
+  confirm.require({
+    header: "Volunteer is on holiday",
+    group: "manage-volunteer",
+    message: `${payload.volunteerName} is on holiday on ${format(date.value, "EEE d MMM")}. Assign them anyway?`,
+    icon: "iconify mdi--warning-outline",
+    rejectProps: {
+      label: "Cancel",
+      severity: "secondary",
+      outlined: true,
+    },
+    acceptProps: {
+      label: "Assign anyway",
+    },
+    accept: () => {
+      void doAssignVolunteer(payload);
+    },
+  });
+};
+
+const doAssignVolunteer = async ({ volunteerId, volunteerName, location, shift }: AssignVolunteerPayload) => {
   const timeoutId = setTimeout(() => isLoading.value = true, 1000);
 
   try {

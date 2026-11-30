@@ -99,3 +99,34 @@ test('an admin can still assign a volunteer who is on holiday', function () {
 
     $this->assertDatabaseCount('shift_user', 1);
 });
+
+test('the volunteer list for admins flags volunteers who are on holiday on the shift date', function () {
+    $admin = User::factory()->enabled()->adminRoleUser()->create();
+    $other = User::factory()->enabled()->create();
+    giveHoliday($this->volunteer, '2023-01-04', '2023-01-06');
+
+    $response = $this->actingAs($admin)
+        ->getJson("/admin/available-users-for-shift/{$this->shift->id}?date=2023-01-05&showAll=1")
+        ->assertOk();
+
+    $flags = collect($response->json())->mapWithKeys(fn (array $user) => [$user['id'] => $user['is_on_holiday']]);
+    expect($flags[$this->volunteer->id])->toBeTrue()
+        ->and($flags[$other->id])->toBeFalse();
+
+    $this->actingAs($admin)
+        ->getJson("/admin/available-users-for-shift/{$this->shift->id}?date=2023-01-07&showAll=1")
+        ->assertOk()
+        ->assertJsonFragment(['id' => $this->volunteer->id, 'is_on_holiday' => false]);
+});
+
+test('the volunteer list has no holiday flag when user availability is disabled', function () {
+    GeneralSettings::fake(['enableUserAvailability' => false]);
+    $admin = User::factory()->enabled()->adminRoleUser()->create();
+    giveHoliday($this->volunteer, '2023-01-04', '2023-01-06');
+
+    $response = $this->actingAs($admin)
+        ->getJson("/admin/available-users-for-shift/{$this->shift->id}?date=2023-01-05&showAll=1")
+        ->assertOk();
+
+    expect(collect($response->json())->firstWhere('id', $this->volunteer->id))->not->toHaveKey('is_on_holiday');
+});
