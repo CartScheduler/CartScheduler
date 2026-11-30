@@ -3,6 +3,7 @@ import { format, parse } from "date-fns";
 import { Menu as VMenu } from "floating-vue";
 import { computed, inject, ref, watchEffect } from "vue";
 import QuestionCircle from "@/Components/Icons/QuestionCircle.vue";
+import WarningBadge from "@/Components/WarningBadge.vue";
 import { numberOfWeeks } from "@/Composables/useAvailabilityActions";
 import useToast from "@/Composables/useToast";
 import FilledShiftsIndicator from "@/Pages/Admin/Dashboard/FilledShiftsIndicator.vue";
@@ -337,11 +338,7 @@ const hasDaysAvailable = (daysAvailable: DayCounts) => Object.values(daysAvailab
 
       <template #item-name="{ name, comments, isOnHoliday }">
         {{ name }}
-        <span v-if="isOnHoliday"
-              class="ms-1 inline-flex items-center rounded-full px-2 text-xs font-semibold bg-amber-500 text-amber-950"
-              data-testid="on-holiday-label">
-          On holiday
-        </span>
+        <WarningBadge v-if="isOnHoliday" class="ms-1" label="On holiday" data-testid="on-holiday-label" />
         <div v-if="!columnFilters.comments.value && comments"
              class="ms-0.5 text-xs italic text-neutral-900 dark:text-neutral-200">
           <div>{{ comments }}</div>

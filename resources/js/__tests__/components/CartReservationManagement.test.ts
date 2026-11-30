@@ -11,8 +11,15 @@ const toast = vi.hoisted(() => ({
   info: vi.fn(),
 }));
 
+const routerReload = vi.hoisted(() => vi.fn());
+const pageProps = vi.hoisted(() => ({
+  shiftAvailability: { timezone: "Australia/Melbourne" },
+  enableUserAvailability: true as boolean | undefined,
+}));
+
 vi.mock("@inertiajs/vue3", () => ({
-  usePage: () => ({ props: { shiftAvailability: { timezone: "Australia/Melbourne" } } }),
+  router: { reload: routerReload },
+  usePage: () => ({ props: pageProps }),
 }));
 
 vi.mock("primevue", () => ({
@@ -262,3 +269,40 @@ describe("CartReservationManagement: opening on a date", () => {
   });
 });
 
+describe("CartReservationManagement: assignment issue counts", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    pageProps.enableUserAvailability = true;
+  });
+
+  const expectCountsReloaded = () => expect(routerReload).toHaveBeenCalledWith({ only: ["assignmentIssues", "assignmentIssueCount"] });
+
+  it("reloads the counts after a volunteer is assigned", async () => {
+    await renderManagement();
+
+    await fireEvent.click(screen.getByText("Assign Harry Home"));
+    await flush();
+
+    expectCountsReloaded();
+  });
+
+  it("reloads the counts after a volunteer is removed", async () => {
+    await renderManagement();
+
+    const options = await pressRemove();
+    options.accept();
+    await flush();
+
+    expectCountsReloaded();
+  });
+
+  it("does not reload when user availability is disabled, because there are no counts", async () => {
+    pageProps.enableUserAvailability = undefined;
+    await renderManagement();
+
+    await fireEvent.click(screen.getByText("Assign Harry Home"));
+    await flush();
+
+    expect(routerReload).not.toHaveBeenCalled();
+  });
+});

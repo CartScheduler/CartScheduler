@@ -2,6 +2,7 @@
 import { Link } from "@inertiajs/vue3";
 import { onClickOutside } from "@vueuse/core";
 import { computed, onMounted, onUnmounted, useId, useTemplateRef } from "vue";
+import WarningBadge from "@/Components/WarningBadge.vue";
 import useCurrentPageInfo from "@/Composables/useCurrentPageInfo";
 import useNavEvents from "./Composables/useNavEvents";
 import type { CssClass } from "@/types/types";
@@ -125,11 +126,7 @@ onUnmounted(() => {
                 ]">
             <span v-if="subItem.icon" :class="subItem.icon" class="text-xs me-1" />
             {{ subItem.label }}
-            <span v-if="subItem.badge"
-                  class="ms-2 inline-flex items-center justify-center min-w-5 px-1.5 rounded-full text-xs font-semibold bg-amber-500 text-amber-950"
-                  :aria-label="`${subItem.badge} open`">
-              {{ subItem.badge }}
-            </span>
+            <WarningBadge v-if="subItem.badge" class="ms-2" :label="subItem.badge" :show-icon="false" :aria-label="`${subItem.badge} open`" />
           </Link>
           <div v-if="subItem.command"
                @click="() => { subItem.command && subItem.command(); }"

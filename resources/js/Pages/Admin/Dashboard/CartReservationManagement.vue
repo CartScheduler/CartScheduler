@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { usePage } from "@inertiajs/vue3";
+import { router, usePage } from "@inertiajs/vue3";
 import axios, { isAxiosError } from "axios";
 import { format, parse, setHours } from "date-fns";
 import { useConfirm } from "primevue";
@@ -27,6 +27,17 @@ const {
   serverDates,
   getShifts,
 } = useLocationFilter(timezone as Ref<string>, true);
+
+/**
+ * Assigning, moving or removing a volunteer can open or close an Assignment issue. Those changes go through axios,
+ * not an Inertia visit, so ask for the two counts again: the dashboard panel and the badge in the admin menu.
+ */
+const refreshAssignmentIssueCounts = () => {
+  if (!usePage().props.enableUserAvailability) {
+    return;
+  }
+  router.reload({ only: ["assignmentIssues", "assignmentIssueCount"] });
+};
 
 const gridCols = {
   // See tailwind.config.js
@@ -140,6 +151,7 @@ const moveVolunteer = async () => {
   } finally {
     selectedMoveUser.value = undefined;
     await getShifts(false);
+    refreshAssignmentIssueCounts();
     clearTimeout(timeoutId);
     isLoading.value = false;
   }
@@ -198,6 +210,7 @@ const doAssignVolunteer = async ({ volunteerId, volunteerName, location, shift }
     }
   } finally {
     await getShifts(false);
+    refreshAssignmentIssueCounts();
     clearTimeout(timeoutId);
     isLoading.value = false;
   }
@@ -243,6 +256,7 @@ const removeVolunteer = async () => {
   } finally {
     selectedRemoveUser.value = undefined;
     await getShifts(false);
+    refreshAssignmentIssueCounts();
 
     clearTimeout(timeoutId);
 

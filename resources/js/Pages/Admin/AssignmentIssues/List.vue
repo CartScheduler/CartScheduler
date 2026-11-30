@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { format, parse, parseISO } from "date-fns";
+import WarningBadge from "@/Components/WarningBadge.vue";
 
 defineProps<{
   issues: App.Data.AssignmentIssueData[];
@@ -57,9 +58,7 @@ const provenance = (issue: App.Data.AssignmentIssueData) => {
         <div class="text-sm flex flex-col gap-1">
           <div>
             <span class="font-semibold text-base">{{ issue.volunteer_name }}</span>
-            <span class="ms-2 inline-flex items-center rounded-full px-2 text-xs font-semibold bg-amber-500 text-amber-950">
-              {{ issue.reason_label }}<template v-if="holidayRange(issue)">: {{ holidayRange(issue) }}</template>
-            </span>
+            <WarningBadge class="ms-2" :label="holidayRange(issue) ? `${issue.reason_label}: ${holidayRange(issue)}` : issue.reason_label" />
           </div>
           <div v-if="issue.holiday_description" class="italic">{{ issue.holiday_description }}</div>
           <div>
