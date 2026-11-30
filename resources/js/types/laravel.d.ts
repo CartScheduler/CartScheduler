@@ -324,6 +324,7 @@ declare namespace App.Data {
 }
 declare namespace App.Enums {
   export type Appointment = "elder" | "ministerial servant";
+  export type AssignmentSource = "self" | "admin";
   export type AvailabilityHours = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23;
   export type CacheKey = "total-users" | "total-locations" | "shift-filled-data" | "outstanding-reports" | "queue-heartbeat" | "scheduler-heartbeat";
   export type DBPeriod = "MONTH" | "MONTHS" | "WEEK" | "WEEKS";

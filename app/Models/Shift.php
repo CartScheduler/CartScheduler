@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\AssignmentSource;
 use Database\Factories\ShiftFactory;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -118,9 +119,13 @@ class Shift extends Model
         return $users->each(fn ($user) => $this->users()->attach($user, ['shift_date' => $date]));
     }
 
-    public function attachUserOnDate(User|int $user, Carbon|string $date): void
+    public function attachUserOnDate(User|int $user, Carbon|string $date, ?User $assignedBy = null, ?AssignmentSource $source = null): void
     {
-        $this->users()->attach($user, ['shift_date' => $date]);
+        $this->users()->attach($user, [
+            'shift_date' => $date,
+            'assigned_by' => $assignedBy?->getKey(),
+            'assignment_source' => $source?->value,
+        ]);
     }
 
     public function detachUserOnDate(User|int $user, Carbon|string $date): int

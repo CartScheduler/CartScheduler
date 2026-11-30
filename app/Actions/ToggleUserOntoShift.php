@@ -2,6 +2,7 @@
 
 namespace App\Actions;
 
+use App\Enums\AssignmentSource;
 use App\Enums\ToggleReservationStatus;
 use App\Exceptions\ShiftAvailabilityException;
 use App\Models\Location;
@@ -21,7 +22,7 @@ readonly class ToggleUserOntoShift
     /**
      * Execute the shift reservation or unreserve the shift based on the given data.
      *
-     * @param  User  $user  The user performing the shift reservation or un-reservation.
+     * @param  User  $user  The user whose rules were validated: the volunteer on the front end, or the target volunteer on the admin route.
      * @param  array{user?: int, date: string, shift: int, location: int, do_reserve: bool }  $data  The data required for the shift reservation or un-reservation.
      *                                                                                               The array should contain the following keys:
      *                                                                                               - 'user': (optional) The ID of the user to toggle onto the shift. If not provided, the current user ID will be used.
@@ -29,6 +30,8 @@ readonly class ToggleUserOntoShift
      *                                                                                               - 'shift': The ID of the shift to reserve or unreserve.
      *                                                                                               - 'location': The ID of the location where the shift is located.
      *                                                                                               - 'do_reserve': A boolean flag indicating whether to reserve the shift. If false, the shift will be un-reserved.
+     * @param  User  $assignedBy  The signed-in user who made the change, recorded as the assignment's provenance.
+     * @param  AssignmentSource  $source  Whether the assignment came from the volunteer or from the admin interface.
      * @return ToggleReservationStatus The status of the shift reservation or un-reservation. Possible values are:
      *                                 - ToggleReservationStatus::RESERVATION_MADE: The shift was successfully reserved.
      *                                 - ToggleReservationStatus::NO_AVAILABLE_SHIFTS: No available shifts to reserve.
@@ -36,9 +39,9 @@ readonly class ToggleUserOntoShift
      *
      * @throws LockTimeoutException
      */
-    public function execute(User $user, array $data): ToggleReservationStatus
+    public function execute(User $user, array $data, User $assignedBy, AssignmentSource $source): ToggleReservationStatus
     {
-        return Cache::lock('shift_reservation', 10)->block(10, function () use ($user, $data) {
+        return Cache::lock('shift_reservation', 10)->block(10, function () use ($user, $data, $assignedBy, $source) {
             // If 'data' contains a user key, toggle that user onto a shift. Otherwise, toggle the current user.
             $userIdToToggle = $data['user'] ?? $user->id;
             $shiftDate = Carbon::createFromFormat('Y-m-d', $data['date'])?->setTime(12, 0);
@@ -60,7 +63,7 @@ readonly class ToggleUserOntoShift
             $shift = $location->shifts->first();
             if ($data['do_reserve']) {
                 try {
-                    $this->doShiftReservation->execute($shift, $location, $userIdToToggle, $shiftDate);
+                    $this->doShiftReservation->execute($shift, $location, $userIdToToggle, $shiftDate, $assignedBy, $source);
                 } catch (ShiftAvailabilityException) {
                     return ToggleReservationStatus::NO_AVAILABLE_SHIFTS;
                 }
@@ -72,7 +75,7 @@ readonly class ToggleUserOntoShift
 
             activity()
                 ->performedOn($shift)
-                ->causedBy($user)
+                ->causedBy($assignedBy)
                 ->withProperties([
                     'user' => $userIdToToggle,
                     'shift_date' => $shiftDate,
