@@ -71,17 +71,12 @@ readonly class GetNewlyReleasedShiftDateRange
     private function monthlyRange(Carbon $now): array
     {
         $monthStart = $now->copy()->startOfMonth();
-
-        if ($this->isAfterReleaseForCurrentPeriod($now)) {
-            return [
-                'start' => $monthStart->copy()->addMonth()->startOfDay(),
-                'end' => $monthStart->copy()->addMonths($this->duration())->endOfMonth()->endOfDay(),
-            ];
-        }
+        $periodOffset = $this->isAfterReleaseForCurrentPeriod($now) ? $this->duration() : max(0, $this->duration() - 1);
+        $releasedMonthStart = $monthStart->copy()->addMonthsNoOverflow($periodOffset)->startOfDay();
 
         return [
-            'start' => $monthStart->copy()->startOfDay(),
-            'end' => $monthStart->copy()->endOfMonth()->endOfDay(),
+            'start' => $releasedMonthStart,
+            'end' => $releasedMonthStart->copy()->endOfMonth()->endOfDay(),
         ];
     }
 
