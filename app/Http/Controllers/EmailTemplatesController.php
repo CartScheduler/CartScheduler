@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\PreviewShiftAssignmentsReleased;
 use App\Data\EmailTemplateData;
 use App\Data\EmailTemplateListData;
 use App\Http\Controllers\Concerns\EnsuresAllowedSettingsUser;
@@ -42,6 +43,9 @@ class EmailTemplatesController extends Controller
 
         return Inertia::render('Admin/Emails/Edit', [
             'template' => EmailTemplateData::fromModel($emailTemplate, $this->registry),
+            'releasePreview' => $emailTemplate->key === 'shift-assignments-released'
+                ? Inertia::defer(fn () => app(PreviewShiftAssignmentsReleased::class)->execute())
+                : null,
         ]);
     }
 

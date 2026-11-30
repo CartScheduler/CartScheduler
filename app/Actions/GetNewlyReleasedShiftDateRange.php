@@ -13,9 +13,9 @@ readonly class GetNewlyReleasedShiftDateRange
     /**
      * @return array{start: Carbon, end: Carbon}|null
      */
-    public function execute(bool $force = false): ?array
+    public function execute(bool $force = false, ?Carbon $now = null): ?array
     {
-        $now = Carbon::now();
+        $now = $now?->copy() ?? Carbon::now();
 
         if (! $force && ! $this->isReleaseMoment($now)) {
             return null;
@@ -30,6 +30,31 @@ readonly class GetNewlyReleasedShiftDateRange
         }
 
         return $this->monthlyRange($now);
+    }
+
+    /**
+     * The next moment the scheduler sends the release email, strictly after the given time.
+     */
+    public function nextReleaseAt(?Carbon $now = null): Carbon
+    {
+        $now ??= Carbon::now();
+        $releaseToday = $now->copy()->setTimeFromTimeString($this->releaseShiftsAtTime());
+
+        if ($this->doReleaseShiftsDaily()) {
+            return $releaseToday->isAfter($now) ? $releaseToday : $releaseToday->addDay();
+        }
+
+        if ($this->period()->value === DBPeriod::Week->value) {
+            $releaseDay = $this->mapDayOfWeek->toInteger($this->releaseShiftsOnDay());
+
+            return $releaseToday->dayOfWeek === $releaseDay && $releaseToday->isAfter($now)
+                ? $releaseToday
+                : $releaseToday->next($releaseDay)->setTimeFromTimeString($this->releaseShiftsAtTime());
+        }
+
+        return $releaseToday->day === 1 && $releaseToday->isAfter($now)
+            ? $releaseToday
+            : $releaseToday->startOfMonth()->addMonth()->setTimeFromTimeString($this->releaseShiftsAtTime());
     }
 
     /**

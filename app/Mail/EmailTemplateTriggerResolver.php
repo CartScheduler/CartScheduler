@@ -36,16 +36,17 @@ class EmailTemplateTriggerResolver
         $periodLabel = $period === DBPeriod::Week
             ? Str::plural('week', $duration)
             : Str::plural('month', $duration);
-        $when = match (true) {
-            $daily => "each day at {$formattedTime} ({$timezone})",
-            $period === DBPeriod::Week => "every {$this->formattedReleaseDay($releaseDay)} at {$formattedTime} ({$timezone})",
-            default => "on the 1st of each month at {$formattedTime} ({$timezone})",
+        $summary = match (true) {
+            $daily => "Sent every day at {$formattedTime} ({$timezone}). Each email covers one day of shifts, {$duration} {$periodLabel} ahead.",
+            $period === DBPeriod::Week => "Sent every {$this->formattedReleaseDay($releaseDay)} at {$formattedTime} ({$timezone}). Each email covers one week of shifts, {$duration} {$periodLabel} ahead.",
+            $duration === 1 => "Sent on the 1st of each month at {$formattedTime} ({$timezone}). Each email covers the following month's shifts.",
+            default => "Sent on the 1st of each month at {$formattedTime} ({$timezone}). Each email covers the next {$duration} months of shifts.",
         };
 
         return new EmailTemplateTriggerData(
             type: EmailTemplateTriggerType::System,
             enabled: $enabled,
-            summary: "Sent {$when} when a new reservation window is released ({$duration} {$periodLabel} ahead).",
+            summary: $summary,
         );
     }
 

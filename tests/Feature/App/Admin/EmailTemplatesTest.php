@@ -133,9 +133,73 @@ test('shift assignments edit page explains when the email is sent', function () 
             ->has('template.trigger', fn (AssertableInertia $trigger) => $trigger
                 ->where('type', 'system')
                 ->where('enabled', false)
-                ->where('summary', fn (string $summary) => str_contains($summary, 'every Monday at 12:00 PM (UTC)')))
+                ->where('summary', fn (string $summary) => str_contains($summary, 'Sent every Monday at 12:00 PM (UTC).')))
             ->has('template.recipients', fn (AssertableInertia $recipients) => $recipients
-                ->where('summary', fn (string $summary) => str_contains($summary, 'pre-assigned'))));
+                ->where('summary', fn (string $summary) => str_contains($summary, 'Release Period'))));
+});
+
+test('shift assignments edit page defers a preview of the next send', function () {
+    $this->withoutVite();
+
+    Config::set('cart-scheduler.shift_assignment_notifications_enabled', true);
+    Config::set('cart-scheduler.shift_reservation_duration', 1);
+    Config::set('cart-scheduler.shift_reservation_duration_period', 'WEEK');
+    Config::set('cart-scheduler.do_release_shifts_daily', false);
+    Config::set('cart-scheduler.release_weekly_shifts_on_day', 'MON');
+    Config::set('cart-scheduler.release_new_shifts_at_time', '12:30');
+    $this->travelTo('2023-02-01 10:00:00');
+
+    $admin = User::factory()->adminRoleUser()->create();
+    allowEmailTemplateSettingsUser($admin);
+
+    $this->seed(EmailTemplateSeeder::class);
+    $template = EmailTemplate::findByKey('shift-assignments-released');
+
+    $this->actingAs($admin)
+        ->get("/admin/emails/{$template->id}/edit")
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->missing('releasePreview')
+            ->loadDeferredProps(fn (AssertableInertia $reload) => $reload
+                ->where('releasePreview.period_label', 'Mon 13 Feb 2023 – Sun 19 Feb 2023')
+                ->where('releasePreview.enabled', true)
+                ->has('releasePreview.recipients')
+                ->has('releasePreview.disabled_volunteers')));
+});
+
+test('shift assignments preview still loads when the email is disabled', function () {
+    $this->withoutVite();
+
+    Config::set('cart-scheduler.shift_assignment_notifications_enabled', false);
+
+    $admin = User::factory()->adminRoleUser()->create();
+    allowEmailTemplateSettingsUser($admin);
+
+    $this->seed(EmailTemplateSeeder::class);
+    $template = EmailTemplate::findByKey('shift-assignments-released');
+
+    $this->actingAs($admin)
+        ->get("/admin/emails/{$template->id}/edit")
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->loadDeferredProps(fn (AssertableInertia $reload) => $reload
+                ->where('releasePreview.enabled', false)));
+});
+
+test('other email templates have no release preview', function () {
+    $this->withoutVite();
+
+    $admin = User::factory()->adminRoleUser()->create();
+    allowEmailTemplateSettingsUser($admin);
+
+    $this->seed(EmailTemplateSeeder::class);
+    $template = EmailTemplate::findByKey('user-account-created');
+
+    $response = $this->actingAs($admin)
+        ->get("/admin/emails/{$template->id}/edit")
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('releasePreview', null));
+
+    expect($response->viewData('page')['deferredProps'] ?? [])->toBe([]);
 });
 
 test('allowed admin can update system email template', function () {
