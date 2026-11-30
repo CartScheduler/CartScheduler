@@ -1,0 +1,101 @@
+<?php
+
+use App\Models\Location;
+use App\Models\Shift;
+use App\Models\User;
+use App\Models\UserVacation;
+use App\Settings\GeneralSettings;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+
+uses(RefreshDatabase::class);
+
+beforeEach(function () {
+    GeneralSettings::fake(['enableUserAvailability' => true]);
+    $this->travelTo('2023-01-02 09:00:00');
+    $this->location = Location::factory()
+        ->allPublishers()
+        ->has(Shift::factory()->everyDay9am())
+        ->create();
+    $this->shift = $this->location->shifts->first();
+    $this->volunteer = User::factory()->enabled()->create();
+});
+
+function giveHoliday(User $user, string $start, string $end): void
+{
+    $vacation = new UserVacation;
+    $vacation->user_id = $user->id;
+    $vacation->start_date = $start;
+    $vacation->end_date = $end;
+    $vacation->save();
+}
+
+function bookShift(User $user, Location $location, Shift $shift, string $date)
+{
+    return test()->actingAs($user)->postJson('/reserve-shift', [
+        'location' => $location->id,
+        'shift' => $shift->id,
+        'do_reserve' => true,
+        'date' => $date,
+    ]);
+}
+
+test('a volunteer cannot book a shift during their own holiday', function (string $date) {
+    giveHoliday($this->volunteer, '2023-01-04', '2023-01-06');
+
+    bookShift($this->volunteer, $this->location, $this->shift, $date)
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['shift' => "you're on holiday on this date"]);
+
+    $this->assertDatabaseCount('shift_user', 0);
+})->with([
+    'first day' => '2023-01-04',
+    'middle day' => '2023-01-05',
+    'last day' => '2023-01-06',
+]);
+
+test('a volunteer can book a shift outside their holiday', function (string $date) {
+    giveHoliday($this->volunteer, '2023-01-04', '2023-01-06');
+
+    bookShift($this->volunteer, $this->location, $this->shift, $date)->assertOk();
+
+    $this->assertDatabaseCount('shift_user', 1);
+})->with([
+    'day before' => '2023-01-03',
+    'day after' => '2023-01-07',
+]);
+
+test('a volunteer can still remove themselves from a shift during their holiday', function () {
+    $this->shift->attachUserOnDate($this->volunteer, '2023-01-05');
+    giveHoliday($this->volunteer, '2023-01-04', '2023-01-06');
+
+    $this->actingAs($this->volunteer)->postJson('/reserve-shift', [
+        'location' => $this->location->id,
+        'shift' => $this->shift->id,
+        'do_reserve' => false,
+        'date' => '2023-01-05',
+    ])->assertOk();
+
+    $this->assertDatabaseCount('shift_user', 0);
+});
+
+test('holidays do not block bookings when user availability is disabled', function () {
+    GeneralSettings::fake(['enableUserAvailability' => false]);
+    giveHoliday($this->volunteer, '2023-01-04', '2023-01-06');
+
+    bookShift($this->volunteer, $this->location, $this->shift, '2023-01-05')->assertOk();
+});
+
+test('an admin can still assign a volunteer who is on holiday', function () {
+    $admin = User::factory()->enabled()->adminRoleUser()->create();
+    giveHoliday($this->volunteer, '2023-01-04', '2023-01-06');
+
+    $this->actingAs($admin)->putJson('/admin/toggle-shift-for-user', [
+        'date' => '2023-01-05',
+        'do_reserve' => true,
+        'location' => $this->location->id,
+        'shift' => $this->shift->id,
+        'user' => $this->volunteer->id,
+    ])->assertOk();
+
+    $this->assertDatabaseCount('shift_user', 1);
+});
