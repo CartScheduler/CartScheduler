@@ -13,7 +13,7 @@ const ruleText = "Volunteers with shifts in the next Release Period.";
 
 const recipients: App.Data.EmailTemplateRecipientData = { summary: ruleText };
 
-const preview = (overrides: Partial<App.Data.ShiftAssignmentsReleasedPreviewData> = {}): App.Data.ShiftAssignmentsReleasedPreviewData => ({
+const preview = (overrides: Partial<App.Data.EmailSendPreviewData> = {}): App.Data.EmailSendPreviewData => ({
   sends_at: "2023-02-06T12:30:00+00:00",
   sends_at_label: "Mon 6 Feb 2023, 12:30 PM UTC",
   period_start: "13 February 2023",
@@ -31,7 +31,7 @@ const preview = (overrides: Partial<App.Data.ShiftAssignmentsReleasedPreviewData
   ...overrides,
 });
 
-const renderRecipients = (previewData?: App.Data.ShiftAssignmentsReleasedPreviewData) =>
+const renderRecipients = (previewData?: App.Data.EmailSendPreviewData) =>
   render(EmailTemplateRecipients, {
     props: { recipients, preview: previewData },
     global: {
@@ -186,6 +186,18 @@ describe("EmailTemplateRecipients", () => {
 
     expect(screen.getByText("No volunteers have shifts in this Release Period yet")).toBeTruthy();
     expect(screen.queryByRole("button", { name: nextSendButtonName })).toBeNull();
+  });
+
+  it("talks about the date, not a Release Period, when the send covers one date", () => {
+    renderRecipients(preview({
+      recipients: [],
+      period_start: "8 February 2023",
+      period_end: "8 February 2023",
+      period_label: "Wed 8 Feb 2023",
+    }));
+
+    expect(screen.getByText("No volunteers have shifts on this date yet")).toBeTruthy();
+    expect(screen.getByText("Based on current assignments on Wed 8 Feb 2023.")).toBeTruthy();
   });
 
   it("says nobody will be emailed, not that nobody has shifts, when every volunteer is skipped", () => {

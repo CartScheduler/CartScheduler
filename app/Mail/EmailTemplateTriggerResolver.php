@@ -6,18 +6,23 @@ use App\Actions\MapDayOfWeek;
 use App\Data\EmailTemplateTriggerData;
 use App\Enums\DBPeriod;
 use App\Enums\EmailTemplateTriggerType;
+use App\Settings\ShiftReminderSettings;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 class EmailTemplateTriggerResolver
 {
-    public function __construct(private readonly MapDayOfWeek $mapDayOfWeek) {}
+    public function __construct(
+        private readonly MapDayOfWeek $mapDayOfWeek,
+        private readonly ShiftReminderSettings $shiftReminderSettings,
+    ) {}
 
     public function for(string $templateKey): ?EmailTemplateTriggerData
     {
         return match ($templateKey) {
             'shift-assignments-released' => $this->shiftAssignmentsReleased(),
+            'shift-reminder' => $this->shiftReminder(),
             'user-account-created' => $this->userAccountCreated(),
             default => null,
         };
@@ -47,6 +52,20 @@ class EmailTemplateTriggerResolver
             type: EmailTemplateTriggerType::System,
             enabled: $enabled,
             summary: $summary,
+        );
+    }
+
+    private function shiftReminder(): EmailTemplateTriggerData
+    {
+        $settings = $this->shiftReminderSettings;
+        $formattedTime = Carbon::now()->setTimeFromTimeString($settings->sendAt)->format('g:i A');
+        $timezone = (string) config('app.timezone');
+        $shiftDay = $settings->daysBefore === 1 ? 'the next day' : "{$settings->daysBefore} days later";
+
+        return new EmailTemplateTriggerData(
+            type: EmailTemplateTriggerType::System,
+            enabled: $settings->enabled,
+            summary: "Sent every day at {$formattedTime} ({$timezone}), about the shifts {$shiftDay}.",
         );
     }
 

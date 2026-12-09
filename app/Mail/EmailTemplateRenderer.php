@@ -187,6 +187,7 @@ class EmailTemplateRenderer
     {
         return match ($key) {
             'shift-assignments-released' => 'emails.shift-assignments-released',
+            'shift-reminder' => 'emails.shift-reminder',
             'user-account-created' => 'emails.user-account-created',
             default => 'emails.dynamic-template',
         };
@@ -198,6 +199,7 @@ class EmailTemplateRenderer
 
         return match ($key) {
             'shift-assignments-released' => $siteName.' Shift Assignments',
+            'shift-reminder' => $siteName.' Shift Reminder',
             'user-account-created' => $siteName.' Account Activation',
             default => $siteName,
         };
@@ -247,6 +249,24 @@ class EmailTemplateRenderer
                     'location' => 'City Centre',
                     'location_description' => '',
                     'location_map_url' => null,
+                    'other_volunteers' => [
+                        ['name' => 'John Smith', 'mobile_phone' => '0400 000 000'],
+                        ['name' => 'Mary Jones', 'mobile_phone' => '0400 000 001'],
+                    ],
+                ],
+            ]);
+        }
+
+        if ($templateKey === 'shift-reminder') {
+            $context['reminder'] = ['date' => 'Wednesday, 16 February 2026'];
+            $context['shifts'] = Collection::make([
+                [
+                    'date' => 'Wednesday, 16 February 2026',
+                    'start_time' => '9:00 AM',
+                    'end_time' => '11:00 AM',
+                    'location' => 'Town Square',
+                    'location_description' => 'Meet at the north entrance near the cart.',
+                    'location_map_url' => 'https://www.google.com/maps?q=-37.8136,144.9631',
                     'other_volunteers' => [
                         ['name' => 'John Smith', 'mobile_phone' => '0400 000 000'],
                         ['name' => 'Mary Jones', 'mobile_phone' => '0400 000 001'],

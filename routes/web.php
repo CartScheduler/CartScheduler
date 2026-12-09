@@ -42,6 +42,7 @@ use App\Http\Controllers\ToggleUserOntoShiftReservationController;
 use App\Http\Controllers\UpdateAllowedSettingsUsersController;
 use App\Http\Controllers\UpdateGeneralSettingsController;
 use App\Http\Controllers\UpdateNotificationEmailsController;
+use App\Http\Controllers\UpdateShiftReminderSettingsController;
 use App\Http\Controllers\UpdateUserLocationsChoicesController;
 use App\Http\Controllers\UpdateUserRegularAvailabilityController;
 use App\Http\Controllers\UpdateUserSpouseController;
@@ -191,6 +192,8 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified',
                 ->name('admin.queue.failed.destroy');
 
             Route::post('/emails/preview', PreviewEmailTemplateController::class)->name('admin.emails.preview');
+            Route::put('/emails/shift-reminder-settings', UpdateShiftReminderSettingsController::class)
+                ->name('admin.emails.shift-reminder-settings.update');
 
             Route::resource('/emails', EmailTemplatesController::class)->parameters([
                 'emails' => 'emailTemplate',

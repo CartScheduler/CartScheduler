@@ -10,6 +10,7 @@ class EmailTemplateRecipientResolver
     {
         return match ($templateKey) {
             'shift-assignments-released' => $this->shiftAssignmentsReleased(),
+            'shift-reminder' => $this->shiftReminder(),
             'user-account-created' => $this->userAccountCreated(),
             default => null,
         };
@@ -19,6 +20,13 @@ class EmailTemplateRecipientResolver
     {
         return new EmailTemplateRecipientData(
             summary: 'Volunteers with shifts in the next Release Period.',
+        );
+    }
+
+    private function shiftReminder(): EmailTemplateRecipientData
+    {
+        return new EmailTemplateRecipientData(
+            summary: 'Volunteers with shifts on the date the reminder covers.',
         );
     }
 

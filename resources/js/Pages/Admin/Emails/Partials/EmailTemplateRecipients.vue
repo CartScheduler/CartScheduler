@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import WarningBadge from "@/Components/WarningBadge.vue";
-import ReleaseRecipientsDialog from "./ReleaseRecipientsDialog.vue";
+import SendRecipientsDialog from "./SendRecipientsDialog.vue";
 
 const props = defineProps<{
   recipients: App.Data.EmailTemplateRecipientData;
-  preview?: App.Data.ShiftAssignmentsReleasedPreviewData | null | undefined;
+  preview?: App.Data.EmailSendPreviewData | null | undefined;
 }>();
 
 const showRecipients = ref(false);
@@ -21,6 +21,11 @@ const notEmailedShiftCount = computed(() => [
 /** Whether anyone has a shift in the Release Period, emailed or not. */
 const hasAssignedVolunteers = computed(() => (props.preview?.recipients.length ?? 0) > 0 || notEmailedShiftCount.value > 0);
 
+/** A Shift Reminder covers one date; the release email covers a Release Period. */
+const noShiftsLabel = computed(() => props.preview?.period_start === props.preview?.period_end
+  ? "No volunteers have shifts on this date yet"
+  : "No volunteers have shifts in this Release Period yet");
+
 const countLabel = (count: number, singular: string, plural: string) => `${count} ${count === 1 ? singular : plural}`;
 </script>
 
@@ -29,7 +34,7 @@ const countLabel = (count: number, singular: string, plural: string) => `${count
     <dt class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Recipients</dt>
     <dd v-if="preview" class="mt-1 text-sm">
       <p v-if="preview.recipients.length === 0" class="font-medium text-neutral-800 dark:text-neutral-200">
-        {{ hasAssignedVolunteers ? "No volunteers will be emailed" : "No volunteers have shifts in this Release Period yet" }}
+        {{ hasAssignedVolunteers ? "No volunteers will be emailed" : noShiftsLabel }}
       </p>
       <button v-else
               type="button"
@@ -49,8 +54,8 @@ const countLabel = (count: number, singular: string, plural: string) => `${count
       <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
         Based on current assignments {{ preview.period_start === preview.period_end ? "on" : "between" }} {{ preview.period_label }}.
       </p>
-      <ReleaseRecipientsDialog v-model:visible="showRecipients"
-                               :preview="preview" />
+      <SendRecipientsDialog v-model:visible="showRecipients"
+                            :preview="preview" />
     </dd>
     <dd v-else class="mt-1 text-sm text-neutral-800 dark:text-neutral-200">
       {{ recipients.summary }}

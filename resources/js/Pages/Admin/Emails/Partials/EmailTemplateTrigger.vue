@@ -1,7 +1,7 @@
 <script setup lang="ts">
 defineProps<{
   trigger: App.Data.EmailTemplateTriggerData;
-  preview?: App.Data.ShiftAssignmentsReleasedPreviewData | null | undefined;
+  preview?: App.Data.EmailSendPreviewData | null | undefined;
 }>();
 </script>
 

@@ -3,12 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Actions\PreviewShiftAssignmentsReleased;
+use App\Actions\PreviewShiftReminders;
 use App\Data\EmailTemplateData;
 use App\Data\EmailTemplateListData;
+use App\Data\ShiftReminderSettingsData;
 use App\Http\Controllers\Concerns\EnsuresAllowedSettingsUser;
 use App\Http\Requests\UpdateEmailTemplateRequest;
 use App\Mail\EmailPlaceholderRegistry;
 use App\Models\EmailTemplate;
+use App\Settings\ShiftReminderSettings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Redirect;
@@ -43,8 +46,13 @@ class EmailTemplatesController extends Controller
 
         return Inertia::render('Admin/Emails/Edit', [
             'template' => EmailTemplateData::fromModel($emailTemplate, $this->registry),
-            'releasePreview' => $emailTemplate->key === 'shift-assignments-released'
-                ? Inertia::defer(fn () => app(PreviewShiftAssignmentsReleased::class)->execute())
+            'sendPreview' => match ($emailTemplate->key) {
+                'shift-assignments-released' => Inertia::defer(fn () => app(PreviewShiftAssignmentsReleased::class)->execute()),
+                'shift-reminder' => Inertia::defer(fn () => app(PreviewShiftReminders::class)->execute()),
+                default => null,
+            },
+            'reminderSettings' => $emailTemplate->key === 'shift-reminder'
+                ? ShiftReminderSettingsData::fromSettings(app(ShiftReminderSettings::class))
                 : null,
         ]);
     }

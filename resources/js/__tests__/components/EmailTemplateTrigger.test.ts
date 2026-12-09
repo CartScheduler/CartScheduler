@@ -8,7 +8,7 @@ const trigger: App.Data.EmailTemplateTriggerData = {
   summary: "Sent every Monday at 12:30 PM (UTC). Each email covers one week of shifts, 1 week ahead.",
 };
 
-const preview = (overrides: Partial<App.Data.ShiftAssignmentsReleasedPreviewData> = {}): App.Data.ShiftAssignmentsReleasedPreviewData => ({
+const preview = (overrides: Partial<App.Data.EmailSendPreviewData> = {}): App.Data.EmailSendPreviewData => ({
   sends_at: "2023-02-06T12:30:00+00:00",
   sends_at_label: "Mon 6 Feb 2023, 12:30 PM UTC",
   period_start: "13 February 2023",
@@ -23,7 +23,7 @@ const preview = (overrides: Partial<App.Data.ShiftAssignmentsReleasedPreviewData
   ...overrides,
 });
 
-const renderTrigger = (props: { trigger?: App.Data.EmailTemplateTriggerData; preview?: App.Data.ShiftAssignmentsReleasedPreviewData }) =>
+const renderTrigger = (props: { trigger?: App.Data.EmailTemplateTriggerData; preview?: App.Data.EmailSendPreviewData }) =>
   render(EmailTemplateTrigger, {
     props: { trigger, ...props },
     global: { directives: { tooltip: () => {} } },
