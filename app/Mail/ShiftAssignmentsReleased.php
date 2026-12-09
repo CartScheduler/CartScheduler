@@ -18,8 +18,13 @@ class ShiftAssignmentsReleased extends Mailable
      */
     public function __construct(public User $user, public Collection $shifts, public array $period = []) {}
 
+    /**
+     * A Notification email, so it ends with a link to the setting that turns these emails off.
+     */
     public function build(): static
     {
+        $this->with('notificationEmailsUrl', route('profile.show'));
+
         $rendered = app(EmailTemplateRenderer::class)->renderForMailable('shift-assignments-released', [
             'user' => $this->user,
             'shifts' => $this->shifts,

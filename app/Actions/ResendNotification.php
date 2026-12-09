@@ -53,6 +53,7 @@ readonly class ResendNotification
                 : null,
             NotificationType::ShiftAssignmentsReleased => match (true) {
                 ! $user->is_enabled => "{$user->name}'s account is disabled. Enable it on the Users page first.",
+                ! $user->receives_notification_emails => "{$user->name} has turned off notification emails. They, or an admin on their user page, can turn them back on.",
                 $this->upcomingAssignments($log)->isEmpty() => 'The shifts in this email have already happened or have been removed, so there is nothing left to tell them about.',
                 default => null,
             },

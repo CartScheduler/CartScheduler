@@ -4,6 +4,7 @@ namespace App\Actions;
 
 use App\Mail\EmailPlaceholderRegistry;
 use App\Models\User;
+use App\Notifications\NotificationLogger;
 use App\Notifications\ShiftAssignmentsReleasedNotification;
 use Illuminate\Support\Collection;
 
@@ -13,9 +14,13 @@ readonly class NotifyVolunteersOfReleasedShifts
         private GetNewlyReleasedShiftDateRange $getNewlyReleasedShiftDateRange,
         private EmailPlaceholderRegistry $placeholderRegistry,
         private GetReleasePeriodAssignments $getReleasePeriodAssignments,
+        private NotificationLogger $notificationLogger,
     ) {}
 
     /**
+     * Volunteers who turned off Notification emails are not emailed, and not counted, but the log records them as
+     * skipped.
+     *
      * @return array{users_notified: int, assignments_notified: int}
      */
     public function execute(bool $force = false): array
@@ -42,10 +47,18 @@ readonly class NotifyVolunteersOfReleasedShifts
             /** @var User $user */
             $user = $userAssignments->first()->user;
 
-            $user->notify(new ShiftAssignmentsReleasedNotification(
+            $notification = new ShiftAssignmentsReleasedNotification(
                 $userAssignments->pluck('id')->map(fn ($id) => (int) $id)->values()->all(),
                 $period,
-            ));
+            );
+
+            if (! $user->receives_notification_emails) {
+                $this->notificationLogger->skipped($notification, $user, 'mail', NotificationLogger::TURNED_OFF_NOTIFICATION_EMAILS);
+
+                return;
+            }
+
+            $user->notify($notification);
 
             $usersNotified++;
             $assignmentsNotified += $userAssignments->count();

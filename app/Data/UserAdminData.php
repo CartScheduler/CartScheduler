@@ -37,6 +37,7 @@ class UserAdminData extends Data
         public bool $is_enabled = true,
         public bool $is_unrestricted = false,
         public bool $has_logged_in = false,
+        public bool $receives_notification_emails = true,
     ) {}
 
     /** @noinspection PhpUnused */
@@ -69,6 +70,7 @@ class UserAdminData extends Data
             is_enabled: $user->is_enabled,
             is_unrestricted: $user->is_unrestricted,
             has_logged_in: $user->has_logged_in,
+            receives_notification_emails: (bool) $user->receives_notification_emails,
         );
     }
 }

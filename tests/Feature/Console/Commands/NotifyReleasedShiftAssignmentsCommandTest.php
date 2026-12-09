@@ -440,6 +440,54 @@ test('holidays are ignored when volunteer availability is switched off', functio
     expect(app(NotifyVolunteersOfReleasedShifts::class)->execute())->toBe(['users_notified' => 1, 'assignments_notified' => 1]);
 });
 
+test('volunteers who turned off notification emails are skipped and logged as skipped', function () {
+    Notification::fake();
+    $this->setConfig(1, DBPeriod::Week, false, 'MON', '12:30');
+
+    $receiving = User::factory()->userRoleUser()->enabled()->create();
+    $optedOut = User::factory()->userRoleUser()->enabled()->notificationEmailsOff()->create();
+    $shift = Shift::factory()->everyDay9am()->for(Location::factory())->create();
+    $receiving->attachShiftOnDate($shift, '2023-02-14', $receiving, AssignmentSource::SelfBooked);
+    $optedOut->attachShiftOnDate($shift, '2023-02-14', $optedOut, AssignmentSource::SelfBooked);
+    $optedOut->attachShiftOnDate($shift, '2023-02-15', $optedOut, AssignmentSource::SelfBooked);
+
+    $this->travelTo('2023-02-06 12:30:01');
+
+    expect(app(NotifyVolunteersOfReleasedShifts::class)->execute())
+        ->toBe(['users_notified' => 1, 'assignments_notified' => 1]);
+    Notification::assertSentTo($receiving, ShiftAssignmentsReleasedNotification::class);
+    Notification::assertNotSentTo($optedOut, ShiftAssignmentsReleasedNotification::class);
+
+    $log = NotificationLog::query()->whereMorphedTo('notifiable', $optedOut)->sole();
+    expect($log->status)->toBe(NotificationStatus::Skipped)
+        ->and($log->type)->toBe(NotificationType::ShiftAssignmentsReleased->value)
+        ->and($log->error)->toBe('They have turned off notification emails.')
+        ->and($log->notification_id)->not->toBeNull()
+        ->and($log->shiftUsers)->toHaveCount(2);
+});
+
+test('a volunteer who turns notification emails back on is not sent the ones they missed', function () {
+    Notification::fake();
+    $this->setConfig(1, DBPeriod::Week, false, 'MON', '12:30');
+
+    $user = User::factory()->userRoleUser()->enabled()->notificationEmailsOff()->create();
+    $shift = Shift::factory()->everyDay9am()->for(Location::factory())->create();
+    $user->attachShiftOnDate($shift, '2023-02-14', $user, AssignmentSource::SelfBooked);
+    $user->attachShiftOnDate($shift, '2023-02-21', $user, AssignmentSource::SelfBooked);
+
+    $this->travelTo('2023-02-06 12:30:01');
+    app(NotifyVolunteersOfReleasedShifts::class)->execute();
+
+    $user->update(['receives_notification_emails' => true]);
+
+    $this->travelTo('2023-02-13 12:30:01');
+    expect(app(NotifyVolunteersOfReleasedShifts::class)->execute())
+        ->toBe(['users_notified' => 1, 'assignments_notified' => 1]);
+    expect(releasedMails())->toHaveCount(1)
+        ->toContainMail(fn (ShiftAssignmentsReleased $mail) => $mail->shifts->count() === 1
+            && str_contains($mail->shifts->first()['date'], '21 February 2023'));
+});
+
 function releasedMails(): Collection
 {
     return collect(Notification::sentNotifications())

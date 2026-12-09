@@ -36,10 +36,18 @@ class ShiftAssignmentsReleasedNotification extends Notification implements HasLo
     }
 
     /**
-     * Skips the email when every assignment was removed while it waited in the queue.
+     * Skips the email when the volunteer turned off Notification emails, or every assignment was removed, while it
+     * waited in the queue.
      */
     public function shouldSend(object $notifiable, string $channel): bool
     {
+        if ($notifiable instanceof User && ! $notifiable->receives_notification_emails) {
+            app(NotificationLogger::class)->finish($this, $channel, NotificationStatus::Skipped,
+                NotificationLogger::TURNED_OFF_NOTIFICATION_EMAILS);
+
+            return false;
+        }
+
         if (ShiftUser::query()->whereIn('id', $this->shiftUserIds)->exists()) {
             return true;
         }

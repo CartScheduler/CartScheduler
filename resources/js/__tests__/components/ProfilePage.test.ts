@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/vue";
+import { cleanup, fireEvent, render, screen } from "@testing-library/vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { nextTick } from "vue";
 import Accordion from "@/Components/Accordion.vue";
@@ -12,6 +12,7 @@ const stubs = {
   PageHeader: { template: "<div><slot /></div>" },
   UpdateProfileInformationForm: { template: "<div data-testid='profile-body' />" },
   UpdatePasswordForm: { template: "<div data-testid='password-body' />" },
+  NotificationEmailsForm: { template: "<div data-testid='notification-emails-body' />" },
   TwoFactorAuthenticationForm: { template: "<div data-testid='two-factor-body' />" },
   LogoutOtherBrowserSessionsForm: { template: "<div data-testid='sessions-body' />" },
   DeleteUserForm: { template: "<div data-testid='delete-body' />" },
@@ -46,7 +47,7 @@ const setViewport = (isDesktop: boolean) => {
 const renderProfile = async (isDesktop: boolean, features = jetstream) => {
   setViewport(isDesktop);
   const utils = render(Show, {
-    props: { confirmsTwoFactorAuthentication: false, sessions: [] },
+    props: { confirmsTwoFactorAuthentication: false, sessions: [], receivesNotificationEmails: true },
     global: {
       components,
       stubs,
@@ -59,9 +60,10 @@ const renderProfile = async (isDesktop: boolean, features = jetstream) => {
   return utils;
 };
 
-const SECTIONS = ["Profile Information", "Password", "Browser Sessions"];
+const SECTIONS = ["Profile Information", "Password", "Email Notifications", "Browser Sessions"];
 
 const sessionsHeading = /Browser Sessions/;
+const notificationEmailsHeading = /Email Notifications/;
 const passwordBlurb = "Change the password you sign in with.";
 const displayHeading = /Display/;
 
@@ -92,7 +94,20 @@ describe("Profile page", () => {
 
       expect(screen.getByTestId("profile-body")).toBeTruthy();
       expect(screen.getByTestId("password-body")).toBeTruthy();
+      expect(screen.getByTestId("notification-emails-body")).toBeTruthy();
       expect(screen.getByTestId("sessions-body")).toBeTruthy();
+    });
+
+    it("gives Email Notifications a row of its own unless two-factor pairs with it", async () => {
+      await renderProfile(true);
+      const spansRow = () => screen.getByRole("heading", { name: notificationEmailsHeading }).closest(".md\\:col-span-2") !== null;
+
+      expect(spansRow()).toBe(true);
+
+      cleanup();
+      await renderProfile(true, { ...jetstream, canManageTwoFactorAuthentication: true });
+
+      expect(spansRow()).toBe(false);
     });
 
     it("gives the session list a row of its own at md", async () => {

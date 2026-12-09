@@ -102,6 +102,13 @@ class UserFactory extends Factory
         ]);
     }
 
+    public function notificationEmailsOff(): self
+    {
+        return $this->state(fn (array $attributes) => [
+            'receives_notification_emails' => false,
+        ]);
+    }
+
     public function responsibleBrother(): self
     {
         return $this->state(fn (array $attributes) => [
