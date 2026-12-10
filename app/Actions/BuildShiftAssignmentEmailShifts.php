@@ -9,7 +9,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
- * Builds the shift list for a volunteer's "Shift Assignments Released" email from their assignment IDs.
+ * Builds the shift list for a volunteer's Shift Assignments Released or Shift Reminder email from their assignment IDs.
  *
  * This runs when the email is sent rather than when it is queued, so names and phone numbers are never
  * stored in the jobs table and always reflect the current roster.

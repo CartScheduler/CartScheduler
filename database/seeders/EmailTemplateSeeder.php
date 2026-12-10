@@ -9,7 +9,29 @@ class EmailTemplateSeeder extends Seeder
 {
     public function run(): void
     {
-        EmailTemplate::query()->upsert([
+        EmailTemplate::query()->upsert(
+            self::templates(),
+            ['key'],
+            ['name', 'subject', 'body', 'description', 'is_system', 'updated_at'],
+        );
+    }
+
+    /**
+     * One template by key, for a migration that adds a template without touching the others.
+     *
+     * @return array<string, mixed>
+     */
+    public static function template(string $key): array
+    {
+        return collect(self::templates())->firstOrFail('key', $key);
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public static function templates(): array
+    {
+        return [
             [
                 'key' => 'shift-assignments-released',
                 'name' => 'Shift Assignments Released',
@@ -88,6 +110,46 @@ BODY,
                 'created_at' => now(),
                 'updated_at' => now(),
             ],
-        ], ['key'], ['name', 'subject', 'body', 'description', 'is_system', 'updated_at']);
+            [
+                'key' => 'shift-reminder',
+                'name' => 'Shift Reminder',
+                'subject' => '{{ app.site_name }} Shift Reminder: {{ reminder.date }}',
+                'body' => <<<'BODY'
+Dear {{ user.name }},
+
+This is a reminder of your SMPW cart shift(s) on {{ reminder.date }}:
+
+{{#each shifts}}
+**Location:** {{ shift.location }}{{#if shift.location_map_url}} ([Map]({{ shift.location_map_url }})){{/if}}<br>
+{{#if shift.location_description}}{{ shift.location_description }}<br>
+{{/if}}**Start Time:** {{ shift.start_time }}<br>
+**Finish Time:** {{ shift.end_time }}<br>
+**Other Volunteers:**
+
+<ul>
+{{#each shift.other_volunteers}}
+<li>{{ volunteer.name }}{{#if volunteer.mobile_phone}} — {{ volunteer.mobile_phone }}{{/if}}</li>
+{{#empty}}
+<li>None</li>
+{{/each}}
+</ul>
+
+{{/each}}
+**Pre-Shift Communication:**
+Please reach out to all members of your shift the day before to confirm meeting time and location. Sisters, if you haven't heard from the lead brother by 5:00 PM the evening before, kindly take the initiative to contact him.
+
+**Withdrawing from a Shift:**
+If you can no longer attend, please contact all other volunteers assigned to that shift before removing your name.
+
+Keep courageous and faithful,
+
+SMPW Admin Team
+BODY,
+                'description' => 'Emailed to volunteers a set number of days before their shifts, at a set time of day.',
+                'is_system' => true,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+        ];
     }
 }

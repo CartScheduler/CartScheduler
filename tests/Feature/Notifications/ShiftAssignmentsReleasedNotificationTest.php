@@ -10,6 +10,7 @@ use App\Models\Shift;
 use App\Models\ShiftUser;
 use App\Models\User;
 use App\Notifications\ShiftAssignmentsReleasedNotification;
+use App\Notifications\ShiftReminderNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Queue\Middleware\RateLimited;
 use Illuminate\Support\Collection;
@@ -121,6 +122,20 @@ test('the email is skipped when the volunteer turned off notification emails whi
     $log = NotificationLog::query()->where('type', NotificationType::ShiftAssignmentsReleased->value)->sole();
     expect(releasedEmails())->toBeEmpty()
         ->and($log->status)->toBe(NotificationStatus::Skipped)
+        ->and($log->error)->toBe('They have turned off notification emails.');
+});
+
+test('a queued shift reminder is skipped when the volunteer turned off notification emails', function () {
+    [$user, $shiftUser] = releasedMailAssignmentFixture();
+    Config::set('queue.default', 'database');
+
+    $user->notify(new ShiftReminderNotification([$shiftUser->id], ['date' => 'Tuesday, 14 February 2023']));
+    $user->update(['receives_notification_emails' => false]);
+
+    $this->artisan('queue:work', ['--once' => true, '--sleep' => 0])->assertSuccessful();
+
+    $log = NotificationLog::query()->where('type', NotificationType::ShiftReminder->value)->sole();
+    expect($log->status)->toBe(NotificationStatus::Skipped)
         ->and($log->error)->toBe('They have turned off notification emails.');
 });
 

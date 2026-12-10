@@ -5,25 +5,30 @@ import WarningBadge from "@/Components/WarningBadge.vue";
 import EmailTemplateRecipients from "./EmailTemplateRecipients.vue";
 import EmailTemplateTrigger from "./EmailTemplateTrigger.vue";
 
-const { template, releasePreview } = defineProps<{
+const { template, sendPreview, settingsOnPage = false } = defineProps<{
   template: App.Data.EmailTemplateData;
   /** Undefined while loading, null for emails that have no scheduled send to preview. */
-  releasePreview?: App.Data.ShiftAssignmentsReleasedPreviewData | null | undefined;
+  sendPreview?: App.Data.EmailSendPreviewData | null | undefined;
+  settingsOnPage?: boolean;
 }>();
 
 const isDisabled = computed(() => template.trigger?.enabled === false);
+
+const disabledHelp = computed(() => settingsOnPage
+  ? "This email is turned off. Turn it on in Reminder Settings above."
+  : "This email is turned off. Contact your IT team to enable it.");
 </script>
 
 <template>
   <section v-if="template.trigger || template.description || template.recipients"
            class="card bg-panel dark:bg-panel-dark sm:p-5">
     <div v-if="isDisabled" class="mb-4 flex justify-end">
-      <WarningBadge v-tooltip.top="'This email is turned off. Contact your IT team to enable it.'"
+      <WarningBadge v-tooltip.top="disabledHelp"
                     class="cursor-help"
                     label="Disabled" />
     </div>
 
-    <Deferred v-if="template.trigger || template.recipients" data="releasePreview">
+    <Deferred v-if="template.trigger || template.recipients" data="sendPreview">
       <template #fallback>
         <div class="grid gap-4 sm:grid-cols-2 animate-pulse" aria-hidden="true">
           <div v-for="label in ['Recipients', 'Sent when']" :key="label">
@@ -36,10 +41,10 @@ const isDisabled = computed(() => template.trigger?.enabled === false);
       <div class="grid gap-4 sm:grid-cols-2">
         <EmailTemplateRecipients v-if="template.recipients"
                                  :recipients="template.recipients"
-                                 :preview="releasePreview" />
+                                 :preview="sendPreview" />
         <EmailTemplateTrigger v-if="template.trigger"
                               :trigger="template.trigger"
-                              :preview="releasePreview" />
+                              :preview="sendPreview" />
       </div>
     </Deferred>
     <p v-else class="text-sm text-gray-600 dark:text-gray-400">

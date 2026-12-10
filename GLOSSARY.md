@@ -41,3 +41,7 @@ An email about a volunteer's account, such as a welcome email, a password reset,
 **Notification email**:
 Any email that is not a **System email**, such as the Shift Assignments Released email. A volunteer can turn all of them off with one setting, which is on by default.
 _Avoid_: Shift notification, optional email
+
+**Shift Reminder**:
+A **Notification email** sent a set number of days before a shift date, at a set time of day, listing all of a volunteer's **Assignments** on that date.
+_Avoid_: Shift notification, reminder notification

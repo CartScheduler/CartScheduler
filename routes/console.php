@@ -41,6 +41,12 @@ if (config('queue.default') !== 'sync') {
     }
 }
 
+// Checks every minute, but sends at most once a day: at the time set on the Shift Reminder email page, or as soon
+// after it as the scheduler runs that day.
+Schedule::command('cart-scheduler:send-shift-reminders')
+    ->everyMinute()
+    ->withoutOverlapping(10);
+
 if (config('cart-scheduler.shift_assignment_notifications_enabled')) {
     $releaseTime = config('cart-scheduler.release_new_shifts_at_time');
     $releaseTime = strlen($releaseTime) === 5 ? $releaseTime : substr($releaseTime, 0, 5);
