@@ -71,8 +71,7 @@ const submit = () => {
 
     <p class="mt-4 text-sm text-gray-600 dark:text-gray-400">
       {{ scheduleSummary }}
-      Times are in the app's timezone. If the server misses the time, the reminders go out as soon after it as
-      they can that day.
+      Times are in the app's timezone.
     </p>
 
     <div class="mt-4 flex justify-end">
