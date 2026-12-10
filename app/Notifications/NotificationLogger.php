@@ -31,6 +31,8 @@ use Throwable;
 #[Singleton]
 class NotificationLogger
 {
+    public const string TURNED_OFF_NOTIFICATION_EMAILS = 'They have turned off notification emails.';
+
     private ?NotificationLog $current = null;
 
     private ?NotificationLog $currentPlainEmail = null;
@@ -140,6 +142,20 @@ class NotificationLogger
             'status' => $status,
             'error' => $error,
             'failed_at' => $status === NotificationStatus::Failed ? now() : null,
+        ]);
+    }
+
+    /**
+     * Records a notification that was never sent, such as one for a volunteer who has turned off
+     * Notification emails, so the log still shows who was left out and why.
+     */
+    public function skipped(Notification $notification, object $notifiable, string $channel, string $reason): void
+    {
+        $notification->id ??= (string) Str::uuid();
+
+        $this->record($notification, $notifiable, $channel, [
+            'status' => NotificationStatus::Skipped,
+            'error' => $reason,
         ]);
     }
 

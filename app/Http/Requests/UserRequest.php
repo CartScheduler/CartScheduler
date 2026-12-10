@@ -43,6 +43,7 @@ class UserRequest extends FormRequest
 
         $rules['email'][] = Rule::unique('users')->ignore($this->get('id'));
         $rules['is_enabled'][] = ['boolean'];
+        $rules['receives_notification_emails'] = ['sometimes', 'boolean'];
 
         // Resubmitting the spouse already attached to this user is not a conflict
         $rules['spouse_id'] = array_map(

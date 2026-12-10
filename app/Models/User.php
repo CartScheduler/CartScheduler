@@ -42,6 +42,7 @@ class User extends Authenticatable
         return [
             'is_enabled' => 'boolean',
             'is_unrestricted' => 'boolean',
+            'receives_notification_emails' => 'boolean',
             'responsible_brother' => 'boolean',
             'email_verified_at' => 'datetime',
             'year_of_birth' => 'integer',
@@ -57,6 +58,15 @@ class User extends Authenticatable
         static::updating(static fn (self $user) => self::detachSpouse($user));
         static::updated(static fn (self $user) => self::revokePrivilegedAccess($user));
     }
+
+    /**
+     * Matches the column defaults, so a user who has not been reloaded from the database still has them.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'receives_notification_emails' => true,
+    ];
 
     /**
      * The attributes that are mass assignable.
@@ -76,6 +86,7 @@ class User extends Authenticatable
         'serving_as',
         'responsible_brother',
         'is_unrestricted',
+        'receives_notification_emails',
         'password',
         'role',
     ];
@@ -102,6 +113,16 @@ class User extends Authenticatable
     public function scopeEnabled(Builder $query): Builder
     {
         return $query->where('is_enabled', true);
+    }
+
+    /**
+     * Users who have not turned off Notification emails. System emails ignore this.
+     *
+     * @param  Builder<User>  $query
+     */
+    public function scopeReceivesNotificationEmails(Builder $query): void
+    {
+        $query->where('receives_notification_emails', true);
     }
 
     /** @noinspection PhpUnused */

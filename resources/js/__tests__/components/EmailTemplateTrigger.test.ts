@@ -18,6 +18,7 @@ const preview = (overrides: Partial<App.Data.ShiftAssignmentsReleasedPreviewData
   recipients: [],
   disabled_volunteers: [],
   on_holiday: [],
+  opted_out: [],
   already_emailed: [],
   ...overrides,
 });

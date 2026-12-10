@@ -5,7 +5,7 @@ import EmailTemplateRecipients from "@/Pages/Admin/Emails/Partials/EmailTemplate
 
 const nextSendButtonName = /volunteers?$/;
 const nextSendTwoVolunteers = /2 volunteers/;
-const threeShiftsNotEmailed = /3 assigned shifts won't be emailed/;
+const fourShiftsNotEmailed = /4 assigned shifts won't be emailed/;
 const wontBeEmailed = /won't be emailed/;
 const twoShiftsNotEmailed = /2 assigned shifts won't be emailed/;
 
@@ -26,6 +26,7 @@ const preview = (overrides: Partial<App.Data.ShiftAssignmentsReleasedPreviewData
   ],
   disabled_volunteers: [],
   on_holiday: [],
+  opted_out: [],
   already_emailed: [],
   ...overrides,
 });
@@ -131,12 +132,13 @@ describe("EmailTemplateRecipients", () => {
     renderRecipients(preview({
       disabled_volunteers: [{ name: "Dan Disabled", email: "dan@example.com", assignment_count: 1 }],
       on_holiday: [{ name: "Hana Holiday", email: "hana@example.com", assignment_count: 1 }],
+      opted_out: [{ name: "Owen Optout", email: "owen@example.com", assignment_count: 1 }],
       already_emailed: [{ name: "Erin Emailed", email: "erin@example.com", assignment_count: 1 }],
     }));
 
     expect(getDialog().open).toBe(false);
 
-    const notEmailed = screen.getByRole("button", { name: threeShiftsNotEmailed });
+    const notEmailed = screen.getByRole("button", { name: fourShiftsNotEmailed });
     expect(notEmailed.querySelector("[data-status='warning']")).not.toBeNull();
 
     await fireEvent.click(notEmailed);
@@ -144,6 +146,7 @@ describe("EmailTemplateRecipients", () => {
     expect(getDialog().open).toBe(true);
     expect(tableRows()).toContainEqual(["Dan Disabled", "dan@example.com", "1", "Account disabled"]);
     expect(tableRows()).toContainEqual(["Hana Holiday", "hana@example.com", "1", "On holiday"]);
+    expect(tableRows()).toContainEqual(["Owen Optout", "owen@example.com", "1", "Opted out"]);
     expect(tableRows()).toContainEqual(["Erin Emailed", "erin@example.com", "1", "Already emailed"]);
   });
 

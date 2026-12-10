@@ -32,6 +32,7 @@ const details: App.Data.UserAdminData = {
   is_enabled: true,
   is_unrestricted: false,
   has_logged_in: true,
+  receives_notification_emails: true,
 };
 
 const renderDialog = (props: Record<string, unknown> = {}) => render(SpouseDetailsDialog, {
