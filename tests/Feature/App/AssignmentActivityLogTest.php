@@ -64,11 +64,12 @@ function adminMoves(User $admin, User $volunteer, Shift $from, Shift $to): void
 }
 
 /**
- * Runs the queued jobs that are due now, as the scheduler-started worker would.
+ * Runs the queued jobs that are due now, as the scheduler-started worker would. The worker's memory limit is
+ * raised because it measures the whole test process, which passes the 128 MB default late in a full run.
  */
 function runDueJobs(): void
 {
-    test()->artisan('queue:work', ['--stop-when-empty' => true, '--sleep' => 0])->assertSuccessful();
+    test()->artisan('queue:work', ['--stop-when-empty' => true, '--sleep' => 0, '--memory' => 4096])->assertSuccessful();
 }
 
 /**
