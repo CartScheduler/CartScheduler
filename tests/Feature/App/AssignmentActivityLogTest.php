@@ -104,11 +104,11 @@ test('a change is logged once it has been left alone for the whole window, dated
         ->and($activity->created_at->toDateTimeString())->toBe($bookedAt)
         ->and($activity->causer->is($this->volunteer))->toBeTrue()
         ->and($activity->subject->is($this->shift))->toBeTrue()
-        ->and($activity->properties->all())->toBe([
-            'user_id' => $this->volunteer->id,
-            'shift_date' => $this->date,
-            'shift.location.name' => $this->location->name,
+        ->and($activity->properties->sortKeys()->all())->toBe([
             'assignment_source' => AssignmentSource::SelfBooked->value,
+            'shift.location.name' => $this->location->name,
+            'shift_date' => $this->date,
+            'user_id' => $this->volunteer->id,
         ]);
 });
 
