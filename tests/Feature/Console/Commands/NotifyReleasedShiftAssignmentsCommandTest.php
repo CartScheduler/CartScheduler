@@ -12,7 +12,9 @@ use App\Models\NotificationLog;
 use App\Models\Shift;
 use App\Models\ShiftUser;
 use App\Models\User;
+use App\Models\UserVacation;
 use App\Notifications\ShiftAssignmentsReleasedNotification;
+use App\Settings\GeneralSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Config;
@@ -398,6 +400,46 @@ test('does not queue a second notification for the same assignments while the fi
  *
  * @return Collection<int, ShiftAssignmentsReleased>
  */
+test('shifts during the volunteer\'s own holiday are left out of the email', function () {
+    Notification::fake();
+    GeneralSettings::fake(['enableUserAvailability' => true]);
+    $this->setConfig(1, DBPeriod::Week, false, 'MON', '12:30');
+
+    $partlyAway = User::factory()->userRoleUser()->enabled()->create();
+    $awayAllWeek = User::factory()->userRoleUser()->enabled()->create();
+    $shift = Shift::factory()->everyDay9am()->for(Location::factory())->create();
+
+    $partlyAway->attachShiftOnDate($shift, '2023-02-14', $partlyAway, AssignmentSource::SelfBooked);
+    $partlyAway->attachShiftOnDate($shift, '2023-02-17', $partlyAway, AssignmentSource::SelfBooked);
+    UserVacation::factory()->for($partlyAway)->create(['start_date' => '2023-02-16', 'end_date' => '2023-02-18']);
+
+    $awayAllWeek->attachShiftOnDate($shift, '2023-02-15', $awayAllWeek, AssignmentSource::SelfBooked);
+    UserVacation::factory()->for($awayAllWeek)->create(['start_date' => '2023-02-13', 'end_date' => '2023-02-19']);
+
+    $this->travelTo('2023-02-06 12:30:01');
+
+    expect(app(NotifyVolunteersOfReleasedShifts::class)->execute())->toBe(['users_notified' => 1, 'assignments_notified' => 1]);
+    expect(releasedMails())->toContainMail(fn (ShiftAssignmentsReleased $mail) => $mail->hasTo($partlyAway->email)
+        && $mail->shifts->count() === 1
+        && $mail->shifts->first()['date'] === 'Tuesday, 14 February 2023');
+    expect(releasedMails())->not->toContainMail(fn (ShiftAssignmentsReleased $mail) => $mail->hasTo($awayAllWeek->email));
+});
+
+test('holidays are ignored when volunteer availability is switched off', function () {
+    Notification::fake();
+    GeneralSettings::fake(['enableUserAvailability' => false]);
+    $this->setConfig(1, DBPeriod::Week, false, 'MON', '12:30');
+
+    $volunteer = User::factory()->userRoleUser()->enabled()->create();
+    $shift = Shift::factory()->everyDay9am()->for(Location::factory())->create();
+    $volunteer->attachShiftOnDate($shift, '2023-02-15', $volunteer, AssignmentSource::SelfBooked);
+    UserVacation::factory()->for($volunteer)->create(['start_date' => '2023-02-13', 'end_date' => '2023-02-19']);
+
+    $this->travelTo('2023-02-06 12:30:01');
+
+    expect(app(NotifyVolunteersOfReleasedShifts::class)->execute())->toBe(['users_notified' => 1, 'assignments_notified' => 1]);
+});
+
 function releasedMails(): Collection
 {
     return collect(Notification::sentNotifications())

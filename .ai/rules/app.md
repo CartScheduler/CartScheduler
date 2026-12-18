@@ -36,6 +36,9 @@ Volunteers can only see and edit Holidays when GeneralSettings::enableUserAvaila
 Release Period and Reservation Window are defined in GLOSSARY.md. Code also calls the Release Period "outer reservation slice", "released period" and the placeholder `period`.
 Trap: the send skips assignments already notified and only looks at the current Release Period, so anyone assigned after their period was released never gets this email.
 
+## Shift Assignments Released skips shifts during a Holiday
+The Shift Assignments Released send leaves out any shift dated inside the volunteer's own Holiday (only while enableUserAvailability is on), and the email page preview lists those as "On holiday". The volunteer stays assigned; the shift is an Assignment issue for a scheduler. The Holiday match is ShiftUser::scopeDuringOwnHoliday(), shared with GetHolidayAssignmentIssues; change it there, not in either caller.
+
 ## Assignment changes are announced with events, never logged directly
 Booking, removing or moving a volunteer must dispatch AssignmentMade or AssignmentRemoved (after the database change); DebounceAssignmentActivity turns these into the shift_reserved / shift_unreserved activity log entries. Do not call activity() for assignment changes, or the 10-minute debounce is bypassed. Any new code that adds or removes a ShiftUser row must dispatch one of these events. ShiftUser deliberately has no LogsActivity trait: it would log every booking twice.
 

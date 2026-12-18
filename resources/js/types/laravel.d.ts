@@ -240,6 +240,11 @@ declare namespace App.Data {
     worker_last_ran_at?: string;
     scheduler_last_ran_at?: string;
   };
+  export type ReleasePreviewRecipientData = {
+    name: string;
+    email: string;
+    assignment_count: number;
+  };
   export type ReportMetadataData = {
     shift_id: number;
     shift_time: string;
@@ -282,6 +287,18 @@ declare namespace App.Data {
     available_from?: string;
     available_to?: string;
     is_enabled: boolean;
+  };
+  export type ShiftAssignmentsReleasedPreviewData = {
+    sends_at: string;
+    sends_at_label: string;
+    period_start: string;
+    period_end: string;
+    period_label: string;
+    enabled: boolean;
+    recipients: Array<App.Data.ReleasePreviewRecipientData>;
+    disabled_volunteers: Array<App.Data.ReleasePreviewRecipientData>;
+    on_holiday: Array<App.Data.ReleasePreviewRecipientData>;
+    already_emailed: Array<App.Data.ReleasePreviewRecipientData>;
   };
   export type ShiftData = {
     id: number;
