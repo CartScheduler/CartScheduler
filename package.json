@@ -89,5 +89,9 @@
     "vitest-localstorage-mock": "^0.1.2",
     "vue-tsc": "^3.3.11"
   },
-  "web-types": "./web-types.json"
+  "web-types": "./web-types.json",
+  "overrides": {
+    "glob@^13": "^14.0.6",
+    "minimatch@^10": "^11.0.13"
+  }
 }
