@@ -1,7 +1,7 @@
 {{--@formatter:off--}}
 @component('mail::message')
 
-Dear {{ $user->name }},
+Dear {{ \App\Mail\MarkdownText::escape($user->name) }},
 
 This is a reminder of your cart shift{{ $shifts->count() > 1 ? 's' : '' }} on {{ $reminder['date'] }}:
 

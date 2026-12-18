@@ -32,14 +32,14 @@ class EmailTemplateBlockRenderer
      * Turn a placeholder value into safe output text.
      *
      * Values come from user-editable data (names, phone numbers, location text), so they must never
-     * become markup in the email, nor form a new `{{ placeholder }}` that a later pass would expand.
+     * become markup in the email, HTML or Markdown, nor form a new `{{ placeholder }}` that a later pass would expand.
      */
     public static function formatValue(mixed $value, bool $escapeHtml): string
     {
         $text = is_scalar($value) || $value === null ? (string) ($value ?? '') : '';
 
         if ($escapeHtml) {
-            return str_replace(['{', '}'], ['&#123;', '&#125;'], e($text));
+            return MarkdownText::escapeToString($text);
         }
 
         return str_replace(['{{', '}}'], ['{ {', '} }'], $text);

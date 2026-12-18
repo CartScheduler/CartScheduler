@@ -1,7 +1,7 @@
 {{--@formatter:off--}}
 @component('mail::message')
 
-Dear {{ $user->name }},
+Dear {{ \App\Mail\MarkdownText::escape($user->name) }},
 
 This email is for informational purposes only—no reply is necessary or expected.
 
