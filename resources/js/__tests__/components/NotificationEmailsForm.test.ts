@@ -78,6 +78,29 @@ describe("Notification emails form", () => {
     await vi.waitFor(() => expect(toggle().hasAttribute("disabled")).toBe(false));
   });
 
+  it("puts the switch back when the save fails without a validation error, such as an expired session", async () => {
+    // Inertia calls onError only for validation errors; a 419, a 500 or a lost connection only reach onFinish.
+    renderForm(true);
+
+    await fireEvent.click(toggle());
+    lastVisit().onFinish?.();
+
+    await vi.waitFor(() => expect(toggle().getAttribute("aria-checked")).toBe("true"));
+    expect(toast.add).toHaveBeenCalledWith(expect.objectContaining({ severity: "error" }));
+    expect(toggle().hasAttribute("disabled")).toBe(false);
+  });
+
+  it("shows one error, not two, when the save fails validation", async () => {
+    renderForm(true);
+
+    await fireEvent.click(toggle());
+    lastVisit().onError?.();
+    lastVisit().onFinish?.();
+
+    await vi.waitFor(() => expect(toggle().getAttribute("aria-checked")).toBe("true"));
+    expect(toast.add).toHaveBeenCalledTimes(1);
+  });
+
   it("puts the switch back when the save fails", async () => {
     renderForm(true);
 
