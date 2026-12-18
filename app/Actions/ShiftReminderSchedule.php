@@ -81,11 +81,9 @@ readonly class ShiftReminderSchedule
     {
         $this->settings->refresh();
         $this->settings->lastSentOn = $day->toDateString();
-
-        $previouslyCovered = $this->settings->coveredThrough;
-        $this->settings->coveredThrough = $previouslyCovered !== null && $previouslyCovered > $coveredThrough->toDateString()
-            ? $previouslyCovered
-            : $coveredThrough->toDateString();
+        // This send's own last date, even when an earlier send reached further: after Days before is lowered then
+        // raised, the gap starts from what the recent sends covered. Anyone already reminded is not reminded again.
+        $this->settings->coveredThrough = $coveredThrough->toDateString();
 
         $this->settings->save();
     }

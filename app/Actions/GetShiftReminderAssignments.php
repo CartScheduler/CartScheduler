@@ -60,8 +60,8 @@ readonly class GetShiftReminderAssignments
     }
 
     /**
-     * Assignments on the given shift dates, on enabled shifts at enabled locations: no one is reminded to turn up
-     * for a shift or location that has been switched off.
+     * Assignments on the given shift dates, on enabled shifts at enabled locations, on dates the shift still runs: no
+     * one is reminded to turn up for a shift that has been switched off, or no longer runs that day.
      *
      * @return Builder<ShiftUser>
      */
@@ -71,7 +71,7 @@ readonly class GetShiftReminderAssignments
             ->with('user')
             ->whereDate('shift_date', '>=', $start->toDateString())
             ->whereDate('shift_date', '<=', $end->toDateString())
-            ->whereHas('shift', fn (Builder $shifts) => $shifts
+            ->whereHas('shift', fn (Builder $shifts) => ShiftUser::whereShiftRunsOnAssignmentDate($shifts)
                 ->where('is_enabled', true)
                 ->whereHas('location', fn (Builder $locations) => $locations->where('is_enabled', true)))
             ->orderBy('shift_date');

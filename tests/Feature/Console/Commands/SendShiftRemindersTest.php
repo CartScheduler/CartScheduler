@@ -15,6 +15,7 @@ use App\Settings\GeneralSettings;
 use App\Settings\ShiftReminderSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Mail\Events\MessageSending;
+use Illuminate\Queue\Events\JobQueueing;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -382,4 +383,65 @@ test('Markdown in a volunteer\'s name is shown as typed in the reminder, never a
     expect($html)->toContain('Dear Bob [click](http://evil.test) ![x](http://evil.test/x.png),')
         ->not->toContain('href="http://evil.test')
         ->not->toContain('<img');
+});
+
+test('shifts that no longer run on the assignment date are not reminded', function () {
+    Notification::fake();
+    $volunteer = User::factory()->enabled()->create();
+    $endedShift = Shift::factory()->everyDay9am()->for(Location::factory())->create(['available_to' => '2023-02-07 23:59:59']);
+    $notOnWednesdays = Shift::factory()->everyDay9am()->for(Location::factory())->create(['day_wednesday' => false]);
+    assignVolunteer($volunteer, $endedShift, '2023-02-08');
+    assignVolunteer($volunteer, $notOnWednesdays, '2023-02-08');
+    assignVolunteer($volunteer, $this->shift, '2023-02-08');
+    $this->travelTo('2023-02-06 17:00:00');
+
+    expect(app(SendShiftReminders::class)->execute())->toBe(['users_notified' => 1, 'assignments_notified' => 1]);
+});
+
+test('after days before is lowered then raised, the gap starts from what the recent sends covered', function () {
+    Notification::fake();
+    $volunteer = User::factory()->enabled()->create();
+
+    useShiftReminderSettings(enabled: true, sendAt: '17:00', daysBefore: 7);
+    $this->travelTo('2023-02-06 17:00:00');
+    app(SendShiftReminders::class)->execute();
+
+    useShiftReminderSettings(enabled: true, sendAt: '17:00', daysBefore: 2);
+    $this->travelTo('2023-02-07 17:00:00');
+    app(SendShiftReminders::class)->execute();
+    assignVolunteer($volunteer, $this->shift, '2023-02-11');
+    $this->travelTo('2023-02-08 17:00:00');
+    app(SendShiftReminders::class)->execute();
+
+    useShiftReminderSettings(enabled: true, sendAt: '17:00', daysBefore: 5);
+    $this->travelTo('2023-02-09 17:00:00');
+
+    expect(app(SendShiftReminders::class)->execute())->toBe(['users_notified' => 1, 'assignments_notified' => 1])
+        ->and(reminderMails()->sole()->reminder['date'])->toBe('Saturday, 11 February 2023');
+});
+
+test('a reminder that never reached the queue leaves the day open, so the next run sends it', function () {
+    config(['queue.default' => 'database']);
+    $unlucky = User::factory()->enabled()->create(['email' => 'unlucky@example.com']);
+    $other = User::factory()->enabled()->create();
+    assignVolunteer($unlucky, $this->shift, '2023-02-08');
+    assignVolunteer($other, $this->shift, '2023-02-08');
+    $queueIsDown = true;
+    Event::listen(JobQueueing::class, function (JobQueueing $event) use (&$queueIsDown) {
+        if ($queueIsDown && $event->job->notifiables->first()->email === 'unlucky@example.com') {
+            throw new RuntimeException('The queue could not be reached.');
+        }
+    });
+    $this->travelTo('2023-02-06 17:00:00');
+
+    expect(app(SendShiftReminders::class)->execute())->toBe(['users_notified' => 1, 'assignments_notified' => 1])
+        ->and(app(ShiftReminderSettings::class)->refresh()->lastSentOn)->toBeNull();
+
+    $queueIsDown = false;
+    $this->travelTo('2023-02-06 17:01:00');
+
+    expect(app(SendShiftReminders::class)->execute())->toBe(['users_notified' => 1, 'assignments_notified' => 1])
+        ->and(app(ShiftReminderSettings::class)->refresh()->lastSentOn)->toBe('2023-02-06')
+        ->and(DB::table('jobs')->count())->toBe(2)
+        ->and(NotificationLog::query()->whereMorphedTo('notifiable', $unlucky)->sole()->status)->toBe(NotificationStatus::Queued);
 });
