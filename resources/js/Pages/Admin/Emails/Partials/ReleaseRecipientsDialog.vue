@@ -14,12 +14,13 @@ const isMobile = useBreakpoints(breakpointsTailwind).smaller("sm");
 
 const search = ref("");
 
-type Status = "emailed" | "disabled" | "on-holiday" | "already-emailed";
+type Status = "emailed" | "disabled" | "on-holiday" | "opted-out" | "already-emailed";
 
 const statusLabels: Record<Status, string> = {
   "emailed": "Will be emailed",
   "disabled": "Account disabled",
   "on-holiday": "On holiday",
+  "opted-out": "Opted out",
   "already-emailed": "Already emailed",
 };
 
@@ -27,6 +28,7 @@ const rows = computed(() => [
   ...preview.recipients.map((volunteer) => ({ ...volunteer, status: "emailed" as Status })),
   ...preview.disabled_volunteers.map((volunteer) => ({ ...volunteer, status: "disabled" as Status })),
   ...preview.on_holiday.map((volunteer) => ({ ...volunteer, status: "on-holiday" as Status })),
+  ...preview.opted_out.map((volunteer) => ({ ...volunteer, status: "opted-out" as Status })),
   ...preview.already_emailed.map((volunteer) => ({ ...volunteer, status: "already-emailed" as Status })),
 ].sort((first, second) =>
   // Anyone the send skips comes first, as they are the ones an admin may need to act on.

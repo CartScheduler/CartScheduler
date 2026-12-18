@@ -32,3 +32,12 @@ _Avoid_: Outer reservation slice, released period
 
 **Reservation Window**:
 All the dates that volunteers can currently book. It is not a **Release Period**.
+
+## Emails
+
+**System email**:
+An email about a volunteer's account, such as a welcome email, a password reset, an email address check or a team invitation. It is always sent.
+
+**Notification email**:
+Any email that is not a **System email**, such as the Shift Assignments Released email. A volunteer can turn all of them off with one setting, which is on by default.
+_Avoid_: Shift notification, optional email

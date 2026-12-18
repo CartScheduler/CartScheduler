@@ -298,6 +298,7 @@ declare namespace App.Data {
     recipients: Array<App.Data.ReleasePreviewRecipientData>;
     disabled_volunteers: Array<App.Data.ReleasePreviewRecipientData>;
     on_holiday: Array<App.Data.ReleasePreviewRecipientData>;
+    opted_out: Array<App.Data.ReleasePreviewRecipientData>;
     already_emailed: Array<App.Data.ReleasePreviewRecipientData>;
   };
   export type ShiftData = {
@@ -333,6 +334,7 @@ declare namespace App.Data {
     is_enabled: boolean;
     is_unrestricted: boolean;
     has_logged_in: boolean;
+    receives_notification_emails: boolean;
   };
   export type UserData = {
     name: string;

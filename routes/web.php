@@ -41,6 +41,7 @@ use App\Http\Controllers\ToggleShiftReservationController;
 use App\Http\Controllers\ToggleUserOntoShiftReservationController;
 use App\Http\Controllers\UpdateAllowedSettingsUsersController;
 use App\Http\Controllers\UpdateGeneralSettingsController;
+use App\Http\Controllers\UpdateNotificationEmailsController;
 use App\Http\Controllers\UpdateUserLocationsChoicesController;
 use App\Http\Controllers\UpdateUserRegularAvailabilityController;
 use App\Http\Controllers\UpdateUserSpouseController;
@@ -101,6 +102,7 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified',
     Route::get('/user/availability', ShowUserAvailabilityController::class)->name('user.availability');
     Route::put('/user/availability', UpdateUserRegularAvailabilityController::class)->name('update.user.availability');
     Route::put('/user/vacations', UpdateUserVacationsController::class)->name('update.user.vacations');
+    Route::put('/user/notification-emails', UpdateNotificationEmailsController::class)->name('update.user.notification-emails');
 
     Route::get('/user/available-locations', GetUserLocationChoicesController::class)->name('user.location-choices');
     Route::put(

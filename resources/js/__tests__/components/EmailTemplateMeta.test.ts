@@ -31,6 +31,7 @@ const preview: App.Data.ShiftAssignmentsReleasedPreviewData = {
   recipients: [{ name: "Alice Archer", email: "alice@example.com", assignment_count: 2 }],
   disabled_volunteers: [],
   on_holiday: [],
+  opted_out: [],
   already_emailed: [],
 };
 

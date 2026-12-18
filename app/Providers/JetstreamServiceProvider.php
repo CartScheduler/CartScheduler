@@ -3,6 +3,8 @@
 namespace App\Providers;
 
 use App\Actions\Jetstream\DeleteUser;
+use App\Models\User;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Jetstream\Jetstream;
@@ -25,6 +27,13 @@ class JetstreamServiceProvider extends ServiceProvider
         $this->configurePermissions();
 
         Jetstream::deleteUsersUsing(DeleteUser::class);
+
+        Jetstream::inertia()->whenRendering('Profile/Show', static function (Request $request, array $data): array {
+            /** @var User $user */
+            $user = $request->user();
+
+            return [...$data, 'receivesNotificationEmails' => (bool) $user->receives_notification_emails];
+        });
 
         Vite::prefetch(concurrency: 3);
     }

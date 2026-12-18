@@ -56,6 +56,18 @@ test('a failed welcome email can be sent again', function () {
     Notification::assertSentTo($user, UserAccountCreatedNotification::class);
 });
 
+test('a failed welcome email is sent again even when notification emails are turned off', function () {
+    Notification::fake();
+    $user = User::factory()->enabled()->notificationEmailsOff()->create(['password' => null]);
+    $log = NotificationLog::factory()->forUser($user)->failed()->create();
+
+    $this->actingAs($this->admin)
+        ->post("/admin/notifications/{$log->id}/resend")
+        ->assertSessionHas('flash.bannerStyle', 'success');
+
+    Notification::assertSentTo($user, UserAccountCreatedNotification::class);
+});
+
 test('a failed shift email is sent again for its upcoming assignments', function () {
     Notification::fake();
     [$user, $assignment, $log] = failedShiftEmailFor(now()->addDays(3)->toDateString());
@@ -121,6 +133,15 @@ test('emails that cannot be rebuilt are not sent again, with the reason why', fu
             return $log;
         },
         "Dee Disabled's account is disabled",
+    ],
+    'shift email for a volunteer who turned off notification emails' => [
+        function () {
+            $log = failedShiftEmailFor(now()->addDays(2)->toDateString())[2];
+            $log->notifiable->update(['receives_notification_emails' => false, 'name' => 'Otto Optout']);
+
+            return $log;
+        },
+        'Otto Optout has turned off notification emails',
     ],
     'deleted account' => [
         fn () => NotificationLog::factory()->failed()->create(['notifiable_type' => (new User)->getMorphClass(), 'notifiable_id' => 999999]),

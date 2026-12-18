@@ -14,6 +14,7 @@ const showRecipients = ref(false);
 const notEmailedShiftCount = computed(() => [
   ...props.preview?.disabled_volunteers ?? [],
   ...props.preview?.on_holiday ?? [],
+  ...props.preview?.opted_out ?? [],
   ...props.preview?.already_emailed ?? [],
 ].reduce((total, volunteer) => total + volunteer.assignment_count, 0));
 

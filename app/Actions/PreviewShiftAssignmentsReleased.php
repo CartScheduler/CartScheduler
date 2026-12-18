@@ -23,7 +23,8 @@ readonly class PreviewShiftAssignmentsReleased
 
     /**
      * A disabled volunteer's shifts during their Holiday are listed as disabled, not on holiday: the disabled account
-     * is the reason an admin can act on.
+     * is the reason an admin can act on. Volunteers who turned off Notification emails are listed as opted out, unless
+     * the shift is during their Holiday or their account is disabled.
      */
     public function execute(?Carbon $now = null): ShiftAssignmentsReleasedPreviewData
     {
@@ -31,13 +32,17 @@ readonly class PreviewShiftAssignmentsReleased
         $range = $this->getNewlyReleasedShiftDateRange->execute(now: $sendsAt);
         $period = $this->placeholderRegistry->periodVariables($range['start'], $range['end']);
         $isEnabled = fn (ShiftUser $assignment): bool => (bool) $assignment->user->is_enabled;
-        [$toEmail, $disabledNotOnHoliday] = $this->getReleasePeriodAssignments
+        [$enabledNotOnHoliday, $disabledNotOnHoliday] = $this->getReleasePeriodAssignments
             ->notYetEmailed($range['start'], $range['end'])->get()->partition($isEnabled);
+        [$toEmail, $optedOut] = $enabledNotOnHoliday->partition(
+            fn (ShiftUser $assignment): bool => (bool) $assignment->user->receives_notification_emails,
+        );
         [$enabledOnHoliday, $disabledOnHoliday] = $this->getReleasePeriodAssignments
             ->onHoliday($range['start'], $range['end'])->get()->partition($isEnabled);
         $recipients = $this->volunteersWithCounts($toEmail);
         $disabledVolunteers = $this->volunteersWithCounts($disabledNotOnHoliday->concat($disabledOnHoliday));
         $onHoliday = $this->volunteersWithCounts($enabledOnHoliday);
+        $optedOutVolunteers = $this->volunteersWithCounts($optedOut);
         $alreadyEmailed = $this->volunteersWithCounts(
             $this->getReleasePeriodAssignments->alreadyEmailed($range['start'], $range['end'])->get(),
         );
@@ -52,6 +57,7 @@ readonly class PreviewShiftAssignmentsReleased
             recipients: $recipients->all(),
             disabled_volunteers: $disabledVolunteers->all(),
             on_holiday: $onHoliday->all(),
+            opted_out: $optedOutVolunteers->all(),
             already_emailed: $alreadyEmailed->all(),
         );
     }

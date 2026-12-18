@@ -109,6 +109,31 @@ test('the email is skipped when its assignments were removed while queued', func
         ->toBe(NotificationStatus::Skipped);
 });
 
+test('the email is skipped when the volunteer turned off notification emails while it was queued', function () {
+    [$user, $shiftUser] = releasedMailAssignmentFixture();
+    Config::set('queue.default', 'database');
+
+    $user->notify(releasedShiftsNotification([$shiftUser->id]));
+    $user->update(['receives_notification_emails' => false]);
+
+    $this->artisan('queue:work', ['--once' => true, '--sleep' => 0])->assertSuccessful();
+
+    $log = NotificationLog::query()->where('type', NotificationType::ShiftAssignmentsReleased->value)->sole();
+    expect(releasedEmails())->toBeEmpty()
+        ->and($log->status)->toBe(NotificationStatus::Skipped)
+        ->and($log->error)->toBe('They have turned off notification emails.');
+});
+
+test('the email ends with a link to the notification email setting', function () {
+    [$user, $shiftUser] = releasedMailAssignmentFixture();
+
+    $user->notify(releasedShiftsNotification([$shiftUser->id]));
+
+    expect(releasedEmails()->sole()->getHtmlBody())
+        ->toContain('Change your email settings')
+        ->toContain(route('profile.show'));
+});
+
 test('the queued job stores ids and dates but no names or phone numbers', function () {
     [$user, $shiftUser] = releasedMailAssignmentFixture();
     $partner = User::factory()->userRoleUser()->enabled()->create([

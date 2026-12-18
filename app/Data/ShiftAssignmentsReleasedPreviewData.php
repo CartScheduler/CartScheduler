@@ -25,6 +25,8 @@ class ShiftAssignmentsReleasedPreviewData extends Data
         /** @var list<ReleasePreviewRecipientData> */
         public array $on_holiday = [],
         /** @var list<ReleasePreviewRecipientData> */
+        public array $opted_out = [],
+        /** @var list<ReleasePreviewRecipientData> */
         public array $already_emailed = [],
     ) {}
 }

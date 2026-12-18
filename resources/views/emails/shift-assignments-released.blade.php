@@ -47,4 +47,10 @@ SMPW Admin Team
 “Wisdom cries aloud in the street… at the entrance of the city gates she speaks.”  
 — Proverbs 1:20–21
 
+@isset($notificationEmailsUrl)
+@slot('subcopy')
+Don't want emails about your shifts? [Change your email settings]({{ $notificationEmailsUrl }}) on your profile.
+@endslot
+@endisset
+
 @endcomponent

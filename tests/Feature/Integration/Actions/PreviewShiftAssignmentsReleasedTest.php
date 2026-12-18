@@ -174,3 +174,33 @@ test('a disabled volunteer\'s shifts during their holiday are listed as disabled
         ->and($preview->disabled_volunteers[0]->name)->toBe('Dara Disabled')
         ->and($preview->disabled_volunteers[0]->assignment_count)->toBe(2);
 });
+
+test('a volunteer who turned off notification emails is listed as opted out rather than a recipient', function () {
+    $volunteer = User::factory()->userRoleUser()->enabled()->notificationEmailsOff()->create(['name' => 'Owen Optout']);
+    $volunteer->attachShiftOnDate($this->shift, '2023-02-14', $volunteer, AssignmentSource::SelfBooked);
+    $volunteer->attachShiftOnDate($this->shift, '2023-02-16', $volunteer, AssignmentSource::SelfBooked);
+
+    $preview = app(PreviewShiftAssignmentsReleased::class)->execute();
+
+    expect($preview->recipients)->toBeEmpty()
+        ->and($preview->opted_out)->toHaveCount(1)
+        ->and($preview->opted_out[0]->name)->toBe('Owen Optout')
+        ->and($preview->opted_out[0]->assignment_count)->toBe(2);
+});
+
+test('an opted out volunteer is listed as on holiday for shifts during their holiday, and as disabled when their account is disabled', function () {
+    GeneralSettings::fake(['enableUserAvailability' => true]);
+    $onHoliday = User::factory()->userRoleUser()->enabled()->notificationEmailsOff()->create(['name' => 'Hana Holiday']);
+    $onHoliday->attachShiftOnDate($this->shift, '2023-02-14', $onHoliday, AssignmentSource::SelfBooked);
+    $onHoliday->attachShiftOnDate($this->shift, '2023-02-17', $onHoliday, AssignmentSource::SelfBooked);
+    UserVacation::factory()->for($onHoliday)->create(['start_date' => '2023-02-16', 'end_date' => '2023-02-18']);
+    $disabled = User::factory()->userRoleUser()->notificationEmailsOff()->create(['name' => 'Dan Disabled', 'is_enabled' => false]);
+    $disabled->attachShiftOnDate($this->shift, '2023-02-15', $disabled, AssignmentSource::SelfBooked);
+
+    $preview = app(PreviewShiftAssignmentsReleased::class)->execute();
+
+    expect(collect($preview->on_holiday)->pluck('name')->all())->toBe(['Hana Holiday'])
+        ->and(collect($preview->disabled_volunteers)->pluck('name')->all())->toBe(['Dan Disabled'])
+        ->and(collect($preview->opted_out)->pluck('name')->all())->toBe(['Hana Holiday'])
+        ->and($preview->opted_out[0]->assignment_count)->toBe(1);
+});
