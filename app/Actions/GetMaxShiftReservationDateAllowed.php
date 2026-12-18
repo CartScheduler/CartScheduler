@@ -53,11 +53,13 @@ readonly class GetMaxShiftReservationDateAllowed
                 ->endOfDay();
         }
 
+        $monthsAhead = $this->isCurrentDayButBeforeReleaseTime($now->copy(), DBPeriod::Month)
+            ? max(0, $this->duration - 1)
+            : $this->duration;
+
         return $now
-            ->when(
-                fn (Carbon $date) => ! $this->isCurrentDayButBeforeReleaseTime($date, DBPeriod::Month),
-                fn (Carbon $date) => $date->addMonths($this->duration),
-            )
+            ->startOfMonth()
+            ->addMonthsNoOverflow($monthsAhead)
             ->endOfMonth()
             ->endOfDay();
     }
