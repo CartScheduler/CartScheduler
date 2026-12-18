@@ -12,6 +12,8 @@ use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia;
 use League\Csv\Reader;
 use Maatwebsite\Excel\Facades\Excel;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 uses(RefreshDatabase::class);
 
@@ -195,3 +197,35 @@ function checkCsvHeader(array $header): void
         expect($header)->toHaveKey($value);
     }
 }
+
+test('an import by an admin who is not a settings user cannot make a settings user restricted', function (bool $importerIsSettingsUser) {
+    $settingsUser = User::factory()->enabled()->adminRoleUser()->create(['email' => 'settings@example.com']);
+    $admin = User::factory()->enabled()->adminRoleUser()->create();
+    GeneralSettings::fake(['allowedSettingsUsers' => $importerIsSettingsUser
+        ? [$settingsUser->id, $admin->id]
+        : [$settingsUser->id]]);
+
+    $spreadsheet = new Spreadsheet;
+    $spreadsheet->getActiveSheet()->fromArray([
+        ['DO NOT DELETE THIS ROW!'],
+        ['NAME', 'EMAIL', 'MOBILE PHONE', 'GENDER', 'YEAR OF BIRTH', 'APPOINTMENT', 'SERVING AS', 'MARITAL STATUS', 'SPOUSE EMAIL', 'SPOUSE ID', 'RESPONSIBLE BROTHER', 'IS UNRESTRICTED'],
+        ['Settings User', 'settings@example.com', '0412 345 678', 'm', null, null, null, null, null, null, 'FALSE', 'FALSE'],
+    ]);
+    $path = tempnam(sys_get_temp_dir(), 'import').'.xlsx';
+    (new Xlsx($spreadsheet))->save($path);
+
+    Notification::fake();
+    $this->actingAs($admin)
+        ->postJson('/admin/users/import',
+            ['file' => new UploadedFile(path: $path, originalName: 'import.xlsx', test: true)],
+            ['Content-Type' => 'multipart/form-data'],
+        )
+        ->assertRedirect();
+
+    $settingsUser->refresh();
+    expect($settingsUser->name)->toBe('Settings User')
+        ->and((bool) $settingsUser->is_unrestricted)->toBe(! $importerIsSettingsUser);
+})->with([
+    'by a regular admin' => [false],
+    'by a settings user' => [true],
+]);

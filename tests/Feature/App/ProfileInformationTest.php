@@ -27,6 +27,17 @@ test('profile information can be updated', function () {
     expect($user->fresh()->email)->toEqual('test@example.com');
 });
 
+test('a volunteer\'s own name must be on one line', function () {
+    $this->actingAs($user = User::factory()->create(['name' => 'Old Name']));
+
+    $this->putJson('/user/profile-information', [
+        'name' => "Bob\n\n[Re-enter your password](https://evil.test/login)",
+        'email' => $user->email,
+    ])->assertInvalid(['name' => 'The name must be on one line.'], 'updateProfileInformation');
+
+    expect($user->fresh()->name)->toBe('Old Name');
+});
+
 test('user can add update delete vacations', function () {
     $user = User::factory()->enabled()->create();
 

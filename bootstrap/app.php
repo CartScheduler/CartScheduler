@@ -15,6 +15,10 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Only answer to APP_URL's host and its subdomains. Links in emails, such as password reset links, are built
+        // from the request's host, so an unchecked Host header could point them at another site.
+        $middleware->trustHosts();
+
         $middleware->web(
             append: [
                 RedirectIfAuthenticated::class,

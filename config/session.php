@@ -166,10 +166,11 @@ return [
     | By setting this option to true, session cookies will only be sent back
     | to the server if the browser has a HTTPS connection. This will keep
     | the cookie from being sent to you when it can't be done securely.
+    | It follows FORCE_HTTPS unless SESSION_SECURE_COOKIE is set.
     |
     */
 
-    'secure' => env('SESSION_SECURE_COOKIE'),
+    'secure' => env('SESSION_SECURE_COOKIE', (bool) env('FORCE_HTTPS', false)),
 
     /*
     |--------------------------------------------------------------------------

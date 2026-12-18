@@ -283,3 +283,37 @@ test('subject values are not html escaped', function () {
 
     expect($subject)->toBe("Welcome Tom & Mary O'Brien");
 });
+
+test('another volunteer\'s name cannot put a link or an image into the shift list', function (string $view) {
+    $name = "Bob\n\n[Re-enter your password](https://evil.test/login) ![](https://evil.test/track.gif) <b>bold</b>";
+    $shifts = collect([[
+        'date' => 'Monday, 14 February 2026',
+        'start_time' => '9:00 AM',
+        'end_time' => '11:00 AM',
+        'location' => 'Town Square',
+        'location_description' => '',
+        'location_map_url' => null,
+        'other_volunteers' => [['name' => $name, 'mobile_phone' => '0400 000 000 [x](https://evil.test)']],
+    ]]);
+
+    $html = $view === 'editable template'
+        ? (string) app(Markdown::class)->render('emails.dynamic-template', [
+            'body' => app(EmailTemplateRenderer::class)->replacePlaceholders(
+                '{{ shifts }}', 'shift-reminder', ['shifts' => $shifts->all()],
+            ),
+        ])
+        : (string) app(Markdown::class)->render($view, [
+            'user' => new User(['name' => 'Jane']),
+            'shifts' => $shifts,
+            'reminder' => ['date' => 'Monday, 14 February 2026'],
+        ]);
+
+    expect($html)->toContain('[Re-enter your password](https://evil.test/login)')
+        ->not->toContain('href="https://evil.test')
+        ->not->toContain('src="https://evil.test')
+        ->not->toContain('<b>bold</b>');
+})->with([
+    'shift reminder' => ['emails.shift-reminder'],
+    'shift assignments released' => ['emails.shift-assignments-released'],
+    'editable template' => ['editable template'],
+]);

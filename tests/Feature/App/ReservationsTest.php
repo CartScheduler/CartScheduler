@@ -1098,3 +1098,64 @@ test('remove volunteer when not attached to shift', function () {
         ->assertUnprocessable()
         ->assertInvalid('shift');
 });
+
+test('a volunteer cannot book a shift on a date it does not run', function (array $availability) {
+    $user = User::factory()->enabled()->create();
+    $startDate = CarbonImmutable::createFromTimeString('2023-01-15 12:00:00');
+    $this->travelTo($startDate);
+
+    $location = Location::factory()->allPublishers()
+        ->has(Shift::factory()->everyDay9am()->state($availability))
+        ->create();
+
+    $this->actingAs($user)->postJson('/reserve-shift', [
+        'location' => $location->id,
+        'shift' => $location->shifts[0]->id,
+        'do_reserve' => true,
+        'date' => '2023-01-16',
+    ])->assertUnprocessable()
+        ->assertJsonValidationErrors(['shift' => 'This shift does not run on that date.']);
+
+    $this->assertDatabaseCount('shift_user', 0);
+})->with([
+    'not running yet' => [['available_from' => '2023-01-17 00:00:00']],
+    'no longer running' => [['available_to' => '2023-01-15 00:00:00']],
+]);
+
+test('a volunteer can book a shift on the first and last dates it runs', function (string $date) {
+    $user = User::factory()->enabled()->create();
+    $this->travelTo(CarbonImmutable::createFromTimeString('2023-01-15 12:00:00'));
+
+    $location = Location::factory()->allPublishers()
+        ->has(Shift::factory()->everyDay9am()->state([
+            'available_from' => '2023-01-16 00:00:00',
+            'available_to' => '2023-01-17 00:00:00',
+        ]))
+        ->create();
+
+    $this->actingAs($user)->postJson('/reserve-shift', [
+        'location' => $location->id,
+        'shift' => $location->shifts[0]->id,
+        'do_reserve' => true,
+        'date' => $date,
+    ])->assertOk();
+})->with(['first' => ['2023-01-16'], 'last' => ['2023-01-17']]);
+
+test('a volunteer can still leave a shift that no longer runs', function () {
+    $user = User::factory()->enabled()->create();
+    $this->travelTo(CarbonImmutable::createFromTimeString('2023-01-15 12:00:00'));
+
+    $location = Location::factory()->allPublishers()
+        ->has(Shift::factory()->everyDay9am()->state(['available_to' => '2023-01-15 00:00:00'])
+            ->hasAttached($user, ['shift_date' => '2023-01-16']))
+        ->create();
+
+    $this->actingAs($user)->postJson('/reserve-shift', [
+        'location' => $location->id,
+        'shift' => $location->shifts[0]->id,
+        'do_reserve' => false,
+        'date' => '2023-01-16',
+    ])->assertOk();
+
+    $this->assertDatabaseCount('shift_user', 0);
+});

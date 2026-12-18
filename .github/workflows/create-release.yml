@@ -17,7 +17,7 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Setup PHP 8.3
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: '8.3'
           coverage: none
@@ -46,7 +46,7 @@ jobs:
         run: npm run build
 
       - name: Archive Release
-        uses: thedoctor0/zip-release@main
+        uses: thedoctor0/zip-release@78b32010bd8b7722906817a1f9e2a7190a182d0c # main on 2025-02-05
         with:
           type: 'zip'
           filename: 'release.zip'
@@ -77,6 +77,7 @@ jobs:
             tailwind.config.js
             web-types.json
             rector.php
+            ray.php
             deploy.php
             hosts.yml.example
             /*resources/css/*
@@ -90,7 +91,7 @@ jobs:
       # Sites migrate from the packaged files, so check the zip itself can migrate a fresh
       # database. A migration that needs a file the zip leaves out then fails here, not on a site.
       - name: Setup MySQL
-        uses: shogo82148/actions-setup-mysql@v1
+        uses: shogo82148/actions-setup-mysql@e9b8c2c44bcbe63cf28905ab9fc8dd2ebb017abc # v1.57.0
         with:
           mysql-version: '8.0'
 
@@ -111,7 +112,7 @@ jobs:
           php artisan migrate --force
 
       - name: Upload Release
-        uses: ncipollo/release-action@v1
+        uses: ncipollo/release-action@339a81892b84b4eeb0f6e744e4574d79d0d9b8dd # v1.21.0
         with:
           artifacts: "release.zip"
           # Betas end in b (v4.0.0b) and release candidates carry rc (v4.0.0rc1). Anything else is stable.

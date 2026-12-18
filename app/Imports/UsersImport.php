@@ -5,6 +5,7 @@ namespace App\Imports;
 use App\Actions\GetUserValidationUtils;
 use App\Enums\Role;
 use App\Models\User;
+use App\Settings\GeneralSettings;
 use Exception;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Config;
@@ -65,6 +66,11 @@ class UsersImport implements
 
         $user = User::where('email', '=', $rowData['email'])->first();
         if ($user) {
+            $settings = app(GeneralSettings::class);
+            // Making a settings user restricted removes their access, which only another settings user may do.
+            if ($settings->isAllowedSettingsUser($user) && ! $settings->isAllowedSettingsUser(auth()->user())) {
+                unset($data['is_unrestricted']);
+            }
             $user->update($data);
             $this->updateCount++;
         } else {

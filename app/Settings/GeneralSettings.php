@@ -2,6 +2,7 @@
 
 namespace App\Settings;
 
+use App\Models\User;
 use Spatie\LaravelSettings\Settings;
 use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 
@@ -31,6 +32,17 @@ class GeneralSettings extends Settings
      * whole organisation shares one schedule, so it is a site setting rather than each volunteer's browser locale.
      */
     public int $weekStartsOn;
+
+    /**
+     * Settings users are the admins who may change site settings and manage other settings users. Only they may change
+     * a settings user's sign-in details or access, so a regular admin cannot use those to take the account over.
+     */
+    public function isAllowedSettingsUser(User|int|null $user): bool
+    {
+        $userId = $user instanceof User ? $user->getKey() : $user;
+
+        return $userId !== null && in_array($userId, $this->allowedSettingsUsers, true);
+    }
 
     public static function group(): string
     {
