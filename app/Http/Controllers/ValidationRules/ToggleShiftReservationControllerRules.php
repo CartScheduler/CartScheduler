@@ -16,7 +16,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use RuntimeException;
 
@@ -32,7 +31,8 @@ readonly class ToggleShiftReservationControllerRules
     public function execute(User $user, array $data, bool $isAdmin = false): array
     {
         $shiftDate = CarbonImmutable::parse($data['date']);
-        $dayOfWeek = Str::of('day_')->append($shiftDate->dayName)->lower();
+        // englishDayOfWeek, not dayName: dayName is translated, and the column names are in English.
+        $dayOfWeek = 'day_'.strtolower($shiftDate->englishDayOfWeek);
 
         return [
             'location' => [
