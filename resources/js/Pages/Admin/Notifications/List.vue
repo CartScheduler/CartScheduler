@@ -2,8 +2,9 @@
 import { Link, router } from "@inertiajs/vue3";
 import { watchDebounced } from "@vueuse/core";
 import { format, parseISO } from "date-fns";
+import PDatePicker from "primevue/datepicker";
 import PSelect from "primevue/select";
-import { reactive, ref } from "vue";
+import { computed, reactive, ref } from "vue";
 import FailedBadge from "@/Components/FailedBadge.vue";
 import JetLabel from "@/Jetstream/Label.vue";
 import notificationStatusTone, { statusToneTextClass } from "@/Utils/notificationStatusTone";
@@ -85,6 +86,26 @@ const setResolution = (resolution: string | null) => {
 };
 
 watchDebounced(() => filters.search, applyFilters, { debounce: 400 });
+
+/** Matches the app's other date ranges, such as Holidays. */
+const pickerDateFormat = "D d M yy";
+
+/**
+ * The From/To filters as PrimeVue date pickers, so they follow the site's week
+ * start like every other calendar. The filters and the URL keep `Y-m-d`.
+ * Picking or clearing a date replaces a quick period such as "Last 24 hours".
+ */
+const dateFilter = (key: "from" | "to") => computed<Date | null>({
+  get: () => filters[key] ? parseISO(filters[key]) : null,
+  set: (date) => {
+    filters[key] = date ? format(date, "yyyy-MM-dd") : null;
+    filters.period = null;
+    applyFilters();
+  },
+});
+
+const fromDate = dateFilter("from");
+const toDate = dateFilter("to");
 
 const formatDate = (value: string | null | undefined) => (value ? format(parseISO(value), "d MMM yyyy, h:mm a") : "—");
 
@@ -194,19 +215,23 @@ const resend = (log: App.Data.NotificationLogData) => {
         </div>
         <div>
           <JetLabel for="notification-from" value="From" />
-          <input id="notification-from"
-                 v-model="filters.from"
-                 type="date"
-                 class="mt-1 block w-full rounded border std-border bg-text-input dark:bg-text-input-dark p-2 text-sm"
-                 @change="filters.period = null; applyFilters()">
+          <PDatePicker v-model="fromDate"
+                       input-id="notification-from"
+                       :max-date="toDate ?? undefined"
+                       :date-format="pickerDateFormat"
+                       show-button-bar
+                       class="mt-1 w-full"
+                       input-class="w-full" />
         </div>
         <div>
           <JetLabel for="notification-to" value="To" />
-          <input id="notification-to"
-                 v-model="filters.to"
-                 type="date"
-                 class="mt-1 block w-full rounded border std-border bg-text-input dark:bg-text-input-dark p-2 text-sm"
-                 @change="filters.period = null; applyFilters()">
+          <PDatePicker v-model="toDate"
+                       input-id="notification-to"
+                       :min-date="fromDate ?? undefined"
+                       :date-format="pickerDateFormat"
+                       show-button-bar
+                       class="mt-1 w-full"
+                       input-class="w-full" />
         </div>
       </div>
 

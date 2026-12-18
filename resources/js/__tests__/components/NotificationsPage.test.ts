@@ -61,6 +61,30 @@ const log = (overrides: Partial<App.Data.NotificationLogData> = {}): App.Data.No
   ...overrides,
 });
 
+/**
+ * Stands in for PrimeVue's date picker: a text field showing the picked date
+ * as Y-m-d, plus the min/max dates it was given, so a test can pick a date the
+ * way the real calendar would emit it (a Date, or null when cleared).
+ */
+vi.mock("primevue/datepicker", () => ({
+  default: {
+    props: ["modelValue", "inputId", "minDate", "maxDate"],
+    emits: ["update:modelValue"],
+    methods: {
+      ymd: (date?: Date | null) => date
+        ? `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
+        : "",
+    },
+    template: `<input :id="inputId"
+                      :value="ymd(modelValue)"
+                      :data-min="ymd(minDate)"
+                      :data-max="ymd(maxDate)"
+                      @input="$emit('update:modelValue', $event.target.value
+                        ? new Date(Number($event.target.value.slice(0, 4)), Number($event.target.value.slice(5, 7)) - 1, Number($event.target.value.slice(8, 10)))
+                        : null)" />`,
+  },
+}));
+
 type Filters = Record<"status" | "type" | "channel" | "search" | "period" | "from" | "to", string | null> & { resolution: string | null };
 
 const emptyFilters: Filters = { status: null, type: null, channel: null, search: null, period: null, from: null, to: null, resolution: null };
@@ -154,6 +178,39 @@ describe("Notifications page", () => {
 
     expect(screen.getByText("Attempts").nextElementSibling?.textContent).toBe("3");
     expect(screen.getByText("Expected response code \"235\"")).toBeTruthy();
+  });
+
+  it("uses date pickers for From and To, showing the dates already filtered by", () => {
+    renderPage([], { ...emptyFilters, from: "2026-02-03", to: "2026-02-10" });
+
+    const from = screen.getByLabelText("From") as HTMLInputElement;
+    const to = screen.getByLabelText("To") as HTMLInputElement;
+    expect(from.type).not.toBe("date");
+    expect(from.value).toBe("2026-02-03");
+    expect(to.value).toBe("2026-02-10");
+    // To cannot be picked before From, nor From after To.
+    expect(to.dataset["min"]).toBe("2026-02-03");
+    expect(from.dataset["max"]).toBe("2026-02-10");
+  });
+
+  it("filters by a picked date, in place of a quick period", async () => {
+    renderPage([], { ...emptyFilters, status: "sent", period: "1h" });
+
+    await fireEvent.update(screen.getByLabelText("From"), "2026-02-03");
+
+    expect(routerGet).toHaveBeenLastCalledWith(
+      "/admin.notifications.index",
+      { status: "sent", from: "2026-02-03" },
+      expect.anything(),
+    );
+  });
+
+  it("stops filtering by a date once it is cleared", async () => {
+    renderPage([], { ...emptyFilters, from: "2026-02-03", to: "2026-02-10" });
+
+    await fireEvent.update(screen.getByLabelText("To"), "");
+
+    expect(routerGet).toHaveBeenLastCalledWith("/admin.notifications.index", { from: "2026-02-03" }, expect.anything());
   });
 
   it("offers to clear active filters", async () => {
