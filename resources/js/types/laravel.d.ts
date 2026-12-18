@@ -394,5 +394,6 @@ declare namespace App.Settings {
     enableUserLocationChoices: boolean;
     enableShiftRemoveConfirm: boolean;
     shiftRemoveConfirmMessage: string;
+    weekStartsOn: number;
   };
 }

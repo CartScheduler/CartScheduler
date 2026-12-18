@@ -26,6 +26,12 @@ class GeneralSettings extends Settings
 
     public string $shiftRemoveConfirmMessage;
 
+    /**
+     * The day every calendar's week starts on, numbered as JavaScript's Date.getDay(): 0 is Sunday, 1 is Monday. The
+     * whole organisation shares one schedule, so it is a site setting rather than each volunteer's browser locale.
+     */
+    public int $weekStartsOn;
+
     public static function group(): string
     {
         return 'general';

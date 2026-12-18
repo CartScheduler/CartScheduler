@@ -14,6 +14,7 @@ class UpdateGeneralSettingsController extends Controller
         $this->settings->siteName = $request->input('siteName');
         $this->settings->systemShiftStartHour = $request->input('systemShiftStartHour');
         $this->settings->systemShiftEndHour = $request->input('systemShiftEndHour');
+        $this->settings->weekStartsOn = $request->integer('weekStartsOn');
         $this->settings->enableUserAvailability = $request->boolean('enableUserAvailability');
         $this->settings->enableUserLocationChoices = $request->boolean('enableUserLocationChoices');
         $this->settings->enableShiftRemoveConfirm = $request->boolean('enableShiftRemoveConfirm');

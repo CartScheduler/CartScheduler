@@ -54,6 +54,7 @@ class HandleInertiaRequests extends Middleware
         $user = $request->user();
         $custom = [
             'pagePermissions' => $this->getPageAccessPermissions($user),
+            'weekStartsOn' => $this->settings->weekStartsOn,
             'shiftAvailability' => [
                 'timezone' => config('app.timezone'),
                 'duration' => (int) config('cart-scheduler.shift_reservation_duration'),

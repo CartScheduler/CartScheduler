@@ -26,6 +26,8 @@ export type InertiaProps = {
     systemShiftStartHour: number;
     systemShiftEndHour: number;
   };
+  /** The day calendars start their week on, as Date.getDay() numbers it: 0 is Sunday. A site setting. */
+  weekStartsOn: number;
   enableUserAvailability?: boolean;
   needsToUpdateAvailability?: boolean;
   /** Admins only, and only while user availability is enabled. */

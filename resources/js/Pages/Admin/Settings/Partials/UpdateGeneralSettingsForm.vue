@@ -16,6 +16,7 @@ const form = useForm({
   siteName: settings.siteName,
   systemShiftStartHour: settings.systemShiftStartHour,
   systemShiftEndHour: settings.systemShiftEndHour,
+  weekStartsOn: settings.weekStartsOn,
   enableUserAvailability: settings.enableUserAvailability,
   enableUserLocationChoices: settings.enableUserLocationChoices,
   enableShiftRemoveConfirm: settings.enableShiftRemoveConfirm,
@@ -53,6 +54,11 @@ const hours = Array(24).fill("").map((_, i) => {
   return { label: i < 12 ? i + "am" : i - 12 + "pm", value: i };
 });
 
+/** Numbered as Date.getDay(), which is what PrimeVue's firstDayOfWeek expects. */
+const weekDays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+  .map((label, value) => ({ label, value }));
+
+const weekStart = useTemplateRef<{ $el: HTMLElement }>("weekStartsOn");
 const startHour = useTemplateRef<{ $el: HTMLElement }>("systemShiftStartHour");
 const endHour = useTemplateRef<{ $el: HTMLElement }>("systemShiftEndHour");
 </script>
@@ -112,6 +118,25 @@ const endHour = useTemplateRef<{ $el: HTMLElement }>("systemShiftEndHour");
           The Start and End hours are used primarily to define the earliest and latest 'hour' a volunteer can
           make themselves available for a shift (on their 'availability' page).
         </div>
+      </div>
+
+      <div class="col-span-6 sm:col-span-4">
+        <JetLabel for="week-starts-on"
+                  value="Week Starts On"
+                  :form
+                  error-key="weekStartsOn"
+                  @click="weekStart?.$el.click()" />
+        <PSelect ref="weekStartsOn"
+                 label-id="week-starts-on"
+                 v-model="form.weekStartsOn"
+                 option-label="label"
+                 option-value="value"
+                 :options="weekDays"
+                 class="mt-1" />
+        <div class="mt-1 ml-1 max-w-xl text-sm text-gray-600 dark:text-gray-300">
+          The first day of the week in every calendar, for everyone. Use your region's usual week start.
+        </div>
+        <JetInputError :message="form.errors.weekStartsOn" class="mt-2" />
       </div>
 
       <div class="col-span-6 flex items-center flex-wrap">
