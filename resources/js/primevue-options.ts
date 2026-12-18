@@ -1,17 +1,24 @@
+import { router } from "@inertiajs/vue3";
 import { defaultOptions } from "primevue/config";
 import PrimeVuePreset from "./primevue-customisations.js";
 import type { PrimeVueConfiguration, PrimeVueLocaleOptions } from "primevue/config";
+import type { App } from "vue";
+
+/** Monday, as Date.getDay() numbers it. Used until the site's own setting is known. */
+export const DEFAULT_WEEK_STARTS_ON = 1;
 
 /**
  * The options the app installs PrimeVue with. They live here, not inline in
  * `main.ts`, so tests can install PrimeVue exactly as the app does.
+ *
+ * @param weekStartsOn The site's "Week starts on" setting, shared with every
+ * page as `weekStartsOn`. PrimeVue's own default is Sunday (0).
  */
-export const primeVueOptions: PrimeVueConfiguration = {
+export const primeVueOptions = (weekStartsOn: number = DEFAULT_WEEK_STARTS_ON): PrimeVueConfiguration => ({
   locale: {
     // PrimeVue always ships a default locale; its type just marks it optional.
     ...defaultOptions.locale as PrimeVueLocaleOptions,
-    // Weeks start on Monday in Australia. PrimeVue's default is Sunday (0).
-    firstDayOfWeek: 1,
+    firstDayOfWeek: weekStartsOn,
   },
   theme: {
     preset: PrimeVuePreset,
@@ -23,4 +30,18 @@ export const primeVueOptions: PrimeVueConfiguration = {
       },
     },
   },
-};
+});
+
+/**
+ * Keeps every calendar on the site's week start after each visit, so a change
+ * an admin saves applies without reloading the page.
+ */
+export const followSiteWeekStart = (app: App): (() => void) => router.on("navigate", (event) => {
+  const weekStartsOn = event.detail.page.props["weekStartsOn"];
+  // PrimeVue does not type its global property, so it is read by key.
+  const primevue = app.config.globalProperties["$primevue"] as { config: PrimeVueConfiguration } | undefined;
+  const locale = primevue?.config.locale;
+  if (typeof weekStartsOn === "number" && locale) {
+    locale.firstDayOfWeek = weekStartsOn;
+  }
+});

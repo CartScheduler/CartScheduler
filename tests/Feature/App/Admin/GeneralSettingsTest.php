@@ -27,6 +27,7 @@ test('admin can edit general settings', function () {
             'siteName' => 'New Site Name',
             'systemShiftStartHour' => 12,
             'systemShiftEndHour' => 15,
+            'weekStartsOn' => 0,
             'enableUserAvailability' => true,
             'enableUserLocationChoices' => true,
             'enableShiftRemoveConfirm' => true,
@@ -38,6 +39,7 @@ test('admin can edit general settings', function () {
     expect($generalSettings->siteName)->toBe('New Site Name');
     expect($generalSettings->systemShiftStartHour)->toBe(12);
     expect($generalSettings->systemShiftEndHour)->toBe(15);
+    expect($generalSettings->weekStartsOn)->toBe(0);
     expect($generalSettings->enableUserAvailability)->toBeTrue();
     expect($generalSettings->enableUserLocationChoices)->toBeTrue();
     expect($generalSettings->enableShiftRemoveConfirm)->toBeTrue();
@@ -52,6 +54,7 @@ test('remove reservation confirmation message is not required when confirmation 
             'siteName' => 'Site Name',
             'systemShiftStartHour' => 8,
             'systemShiftEndHour' => 17,
+            'weekStartsOn' => 1,
             'enableUserAvailability' => false,
             'enableUserLocationChoices' => false,
             'enableShiftRemoveConfirm' => false,
@@ -68,6 +71,7 @@ test('remove reservation confirmation message is required when confirmation enab
             'siteName' => 'Site Name',
             'systemShiftStartHour' => 8,
             'systemShiftEndHour' => 17,
+            'weekStartsOn' => 1,
             'enableUserAvailability' => false,
             'enableUserLocationChoices' => false,
             'enableShiftRemoveConfirm' => true,
@@ -75,6 +79,44 @@ test('remove reservation confirmation message is required when confirmation enab
         ])
         ->assertUnprocessable()
         ->assertJsonValidationErrors(['shiftRemoveConfirmMessage']);
+});
+
+test('the week start must be a day, Sunday (0) to Saturday (6)', function (mixed $weekStartsOn) {
+    $admin = User::factory()->adminRoleUser()->create();
+
+    $this->actingAs($admin)
+        ->putJson('/admin/general-settings', [
+            'siteName' => 'Site Name',
+            'systemShiftStartHour' => 8,
+            'systemShiftEndHour' => 17,
+            'weekStartsOn' => $weekStartsOn,
+            'enableUserAvailability' => false,
+            'enableUserLocationChoices' => false,
+            'enableShiftRemoveConfirm' => false,
+            'shiftRemoveConfirmMessage' => '',
+        ])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['weekStartsOn']);
+})->with([
+    'missing' => [null],
+    'before Sunday' => [-1],
+    'after Saturday' => [7],
+    'not a number' => ['Monday'],
+]);
+
+test('every page is told the day the week starts on, Monday unless an admin changes it', function () {
+    $this->withoutVite();
+    $volunteer = User::factory()->enabled()->create();
+
+    $this->actingAs($volunteer)->get(route('dashboard'))
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('weekStartsOn', 1));
+
+    $settings = app(GeneralSettings::class);
+    $settings->weekStartsOn = 0;
+    $settings->save();
+
+    $this->actingAs($volunteer)->get(route('dashboard'))
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('weekStartsOn', 0));
 });
 
 test('admin can update allowed settings users', function () {
@@ -103,6 +145,7 @@ test('admin can view general settings', function () {
     $generalSettings->siteName = 'Old Site Name';
     $generalSettings->systemShiftStartHour = 10;
     $generalSettings->systemShiftEndHour = 13;
+    $generalSettings->weekStartsOn = 6;
     $generalSettings->enableUserAvailability = false;
     $generalSettings->enableUserLocationChoices = false;
     $generalSettings->enableShiftRemoveConfirm = true;
@@ -121,6 +164,7 @@ test('admin can view general settings', function () {
                 ->where('siteName', 'Old Site Name')
                 ->where('systemShiftStartHour', 10)
                 ->where('systemShiftEndHour', 13)
+                ->where('weekStartsOn', 6)
                 ->where('enableUserAvailability', false)
                 ->where('enableUserLocationChoices', false)
                 ->where('enableShiftRemoveConfirm', true)

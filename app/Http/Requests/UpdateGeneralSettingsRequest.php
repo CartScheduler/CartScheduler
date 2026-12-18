@@ -19,6 +19,7 @@ class UpdateGeneralSettingsRequest extends FormRequest
             // TODO: add test for lt and gt rules
             'systemShiftStartHour' => ['required', 'integer', 'min:0', 'max:23', 'lt:systemShiftEndHour'],
             'systemShiftEndHour' => ['required', 'integer', 'min:0', 'max:23', 'gt:systemShiftStartHour'],
+            'weekStartsOn' => ['required', 'integer', 'between:0,6'],
             'enableShiftRemoveConfirm' => ['required', 'boolean'],
             'shiftRemoveConfirmMessage' => [
                 Rule::requiredIf($this->boolean('enableShiftRemoveConfirm')),
@@ -36,6 +37,7 @@ class UpdateGeneralSettingsRequest extends FormRequest
 
         return [
             'siteName.required' => 'Site name is required',
+            'weekStartsOn.between' => 'Choose the day the week starts on',
             'systemShiftStartHour.lt' => "Start hour must be before $start",
             'systemShiftEndHour.gt' => "End hour must be after $end",
         ];

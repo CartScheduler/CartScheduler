@@ -9,7 +9,7 @@ import Toast from "vue-toastification";
 import AppLayout from "@/Layouts/AppLayout.vue";
 import AuthLayout from "@/Layouts/AuthLayout.vue";
 import { ZiggyVue } from "ziggy-js";
-import { primeVueOptions } from "./primevue-options";
+import { followSiteWeekStart, primeVueOptions } from "./primevue-options";
 import type { Plugin } from "@vue/runtime-core";
 import type { DefineComponent } from "vue";
 import "flowbite";
@@ -55,7 +55,7 @@ void createInertiaApp({
   },
   setup({ el, App, props, plugin }) {
     const vueApp = createApp({ render: () => h(App, props) })
-      .use(PrimeVue, primeVueOptions)
+      .use(PrimeVue, primeVueOptions(props.initialPage.props.weekStartsOn))
       .use(plugin)
       .use(ZiggyVue)
       .use(ConfirmationService)
@@ -68,6 +68,7 @@ void createInertiaApp({
       vueApp.use(Bugsnag.getPlugin("vue") as Plugin);
     }
 
+    followSiteWeekStart(vueApp);
     vueApp.mount(el);
     return vueApp;
   },
