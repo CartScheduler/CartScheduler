@@ -14,7 +14,10 @@ use App\Notifications\ShiftReminderNotification;
 use App\Settings\GeneralSettings;
 use App\Settings\ShiftReminderSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Mail\Events\MessageSending;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 
 uses(RefreshDatabase::class);
@@ -238,4 +241,145 @@ test('the force flag sends before the send time', function () {
     $this->artisan('cart-scheduler:send-shift-reminders', ['--force' => true])->assertSuccessful();
 
     expect(reminderMails())->toHaveCount(1);
+});
+
+test('raising days before also covers the dates the earlier setting had not reached yet', function () {
+    Notification::fake();
+    $volunteer = User::factory()->enabled()->create();
+    foreach (['2023-02-08', '2023-02-09', '2023-02-10', '2023-02-11'] as $date) {
+        assignVolunteer($volunteer, $this->shift, $date);
+    }
+
+    $this->travelTo('2023-02-06 17:00:00');
+    app(SendShiftReminders::class)->execute();
+
+    useShiftReminderSettings(enabled: true, sendAt: '17:00', daysBefore: 4);
+    $this->travelTo('2023-02-07 17:00:00');
+
+    expect(app(SendShiftReminders::class)->execute())->toBe(['users_notified' => 1, 'assignments_notified' => 3])
+        ->and(reminderMails()->pluck('reminder.date')->all())->toBe([
+            'Wednesday, 8 February 2023',
+            'Thursday, 9 February 2023',
+            'Friday, 10 February 2023',
+            'Saturday, 11 February 2023',
+        ]);
+});
+
+test('after a day with no send, raising days before does not reach back over the missed dates', function () {
+    Notification::fake();
+    $volunteer = User::factory()->enabled()->create();
+    assignVolunteer($volunteer, $this->shift, '2023-02-09');
+    assignVolunteer($volunteer, $this->shift, '2023-02-11');
+
+    $this->travelTo('2023-02-06 17:00:00');
+    app(SendShiftReminders::class)->execute();
+
+    useShiftReminderSettings(enabled: true, sendAt: '17:00', daysBefore: 3);
+    $this->travelTo('2023-02-08 17:00:00');
+
+    expect(app(SendShiftReminders::class)->execute())->toBe(['users_notified' => 1, 'assignments_notified' => 1])
+        ->and(reminderMails()->sole()->reminder['date'])->toBe('Saturday, 11 February 2023');
+});
+
+test('shifts that are turned off, or at a location that is turned off, are not reminded', function () {
+    Notification::fake();
+    $volunteer = User::factory()->enabled()->create();
+    $disabledShift = Shift::factory()->everyDay9am()->for(Location::factory())->create(['is_enabled' => false]);
+    $shiftAtDisabledLocation = Shift::factory()->everyDay9am()->for(Location::factory()->state(['is_enabled' => false]))->create();
+    assignVolunteer($volunteer, $disabledShift, '2023-02-08');
+    assignVolunteer($volunteer, $shiftAtDisabledLocation, '2023-02-08');
+    $this->travelTo('2023-02-06 17:00:00');
+
+    expect(app(SendShiftReminders::class)->execute())->toBe(['users_notified' => 0, 'assignments_notified' => 0]);
+});
+
+test('a forced send does not stand in for the scheduled one, which still reminds anyone assigned since', function () {
+    $early = User::factory()->enabled()->create();
+    $late = User::factory()->enabled()->create();
+    assignVolunteer($early, $this->shift, '2023-02-08');
+
+    $this->travelTo('2023-02-06 09:00:00');
+    expect(app(SendShiftReminders::class)->execute(force: true))->toBe(['users_notified' => 1, 'assignments_notified' => 1]);
+
+    assignVolunteer($late, $this->shift, '2023-02-08');
+    $this->travelTo('2023-02-06 17:00:00');
+
+    expect(app(SendShiftReminders::class)->execute())->toBe(['users_notified' => 1, 'assignments_notified' => 1]);
+
+    $sentTo = app('mailer')->getSymfonyTransport()->messages()
+        ->map(fn ($sent) => $sent->getOriginalMessage()->getTo()[0]->getAddress());
+    expect($sentTo->all())->toBe([$early->email, $late->email])
+        ->and(app(ShiftReminderSettings::class)->refresh()->lastSentOn)->toBe('2023-02-06');
+});
+
+test('an opted out volunteer is skipped once, however many times the send runs', function () {
+    Notification::fake();
+    $optedOut = User::factory()->enabled()->notificationEmailsOff()->create();
+    assignVolunteer($optedOut, $this->shift, '2023-02-08');
+
+    $this->travelTo('2023-02-06 09:00:00');
+    app(SendShiftReminders::class)->execute(force: true);
+    $this->travelTo('2023-02-06 17:00:00');
+    app(SendShiftReminders::class)->execute();
+
+    $optedOut->update(['receives_notification_emails' => true]);
+    app(SendShiftReminders::class)->execute(force: true);
+
+    Notification::assertNotSentTo($optedOut, ShiftReminderNotification::class);
+    expect(NotificationLog::query()->whereMorphedTo('notifiable', $optedOut)->count())->toBe(1);
+});
+
+test('when the queue is off, one volunteer\'s failed email does not stop the others, and the day still counts as sent', function () {
+    $failing = User::factory()->enabled()->create(['email' => 'fails@example.com']);
+    $other = User::factory()->enabled()->create();
+    assignVolunteer($failing, $this->shift, '2023-02-08');
+    assignVolunteer($other, $this->shift, '2023-02-08');
+    Event::listen(MessageSending::class, function (MessageSending $event) {
+        if ($event->message->getTo()[0]->getAddress() === 'fails@example.com') {
+            throw new RuntimeException('The mail server refused the message.');
+        }
+    });
+    $this->travelTo('2023-02-06 17:00:00');
+
+    expect(app(SendShiftReminders::class)->execute())->toBe(['users_notified' => 1, 'assignments_notified' => 1]);
+
+    $sentTo = app('mailer')->getSymfonyTransport()->messages()
+        ->map(fn ($sent) => $sent->getOriginalMessage()->getTo()[0]->getAddress());
+    expect($sentTo->all())->toBe([$other->email])
+        ->and(app(ShiftReminderSettings::class)->refresh()->lastSentOn)->toBe('2023-02-06')
+        ->and(NotificationLog::query()->whereMorphedTo('notifiable', $failing)->sole()->status)->toBe(NotificationStatus::Failed);
+});
+
+test('recording the send keeps reminder settings an admin saved while it ran', function () {
+    Notification::fake();
+    assignVolunteer(User::factory()->enabled()->create(), $this->shift, '2023-02-08');
+    $this->travelTo('2023-02-06 17:00:00');
+    $send = app(SendShiftReminders::class);
+    app(ShiftReminderSettings::class)->refresh();
+
+    DB::table('settings')->where('group', 'shift_reminders')->where('name', 'sendAt')
+        ->update(['payload' => json_encode('19:15')]);
+    DB::table('settings')->where('group', 'shift_reminders')->where('name', 'daysBefore')
+        ->update(['payload' => json_encode(5)]);
+
+    $send->execute();
+
+    $settings = app(ShiftReminderSettings::class)->refresh();
+    expect($settings->sendAt)->toBe('19:15')
+        ->and($settings->daysBefore)->toBe(5)
+        ->and($settings->lastSentOn)->toBe('2023-02-06')
+        ->and($settings->coveredThrough)->toBe('2023-02-08');
+});
+
+test('Markdown in a volunteer\'s name is shown as typed in the reminder, never as a link or image', function () {
+    $volunteer = User::factory()->enabled()->create(['name' => 'Bob [click](http://evil.test) ![x](http://evil.test/x.png)']);
+    assignVolunteer($volunteer, $this->shift, '2023-02-08');
+    $this->travelTo('2023-02-06 17:00:00');
+
+    app(SendShiftReminders::class)->execute();
+
+    $html = app('mailer')->getSymfonyTransport()->messages()->sole()->getOriginalMessage()->getHtmlBody();
+    expect($html)->toContain('Dear Bob [click](http://evil.test) ![x](http://evil.test/x.png),')
+        ->not->toContain('href="http://evil.test')
+        ->not->toContain('<img');
 });

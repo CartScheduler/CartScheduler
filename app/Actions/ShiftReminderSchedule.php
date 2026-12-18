@@ -52,16 +52,41 @@ readonly class ShiftReminderSchedule
     }
 
     /**
-     * The date of the shifts that a send on the given day reminds volunteers about.
+     * The shift dates a send on the given day reminds volunteers about: the date Days before points at, and, when
+     * Days before was raised since yesterday's send, the dates between the last one covered and that date, which no
+     * send would otherwise reach. Only a send that follows yesterday's fills that gap: after reminders were off, or a
+     * day was missed, a send covers just its own date, so a missed day's reminders stay dropped.
+     *
+     * @return array{start: Carbon, end: Carbon}
      */
-    public function shiftDateFor(Carbon $sendDay): Carbon
+    public function shiftDatesFor(Carbon $sendDay): array
     {
-        return $sendDay->copy()->startOfDay()->addDays($this->settings->daysBefore);
+        $sendDay = $sendDay->copy()->startOfDay();
+        $end = $sendDay->copy()->addDays($this->settings->daysBefore);
+        $sentYesterday = $this->settings->lastSentOn === $sendDay->copy()->subDay()->toDateString();
+        $coveredThrough = $this->settings->coveredThrough ? Carbon::parse($this->settings->coveredThrough)->startOfDay() : null;
+
+        $start = $sentYesterday && $coveredThrough && $coveredThrough->gte($sendDay) && $coveredThrough->lt($end)
+            ? $coveredThrough->copy()->addDay()
+            : $end->copy();
+
+        return ['start' => $start, 'end' => $end];
     }
 
-    public function markSentOn(Carbon $day): void
+    /**
+     * Records a scheduled send. Only the send's own state is written, from freshly loaded settings, so a change an
+     * admin saves while the send is running is not overwritten with the values the send started with.
+     */
+    public function markSentOn(Carbon $day, Carbon $coveredThrough): void
     {
+        $this->settings->refresh();
         $this->settings->lastSentOn = $day->toDateString();
+
+        $previouslyCovered = $this->settings->coveredThrough;
+        $this->settings->coveredThrough = $previouslyCovered !== null && $previouslyCovered > $coveredThrough->toDateString()
+            ? $previouslyCovered
+            : $coveredThrough->toDateString();
+
         $this->settings->save();
     }
 

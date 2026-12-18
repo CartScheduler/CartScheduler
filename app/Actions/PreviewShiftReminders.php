@@ -26,30 +26,31 @@ readonly class PreviewShiftReminders
     public function execute(?Carbon $now = null): EmailSendPreviewData
     {
         $sendsAt = $this->schedule->nextSendAt($now);
-        $shiftDate = $this->schedule->shiftDateFor($sendsAt);
+        $shiftDates = $this->schedule->shiftDatesFor($sendsAt);
         $isEnabled = fn (ShiftUser $assignment): bool => (bool) $assignment->user->is_enabled;
         [$enabledNotOnHoliday, $disabledNotOnHoliday] = $this->getShiftReminderAssignments
-            ->notYetReminded($shiftDate)->get()->partition($isEnabled);
+            ->notYetReminded($shiftDates['start'], $shiftDates['end'])->get()->partition($isEnabled);
         [$toEmail, $optedOut] = $enabledNotOnHoliday->partition(
             fn (ShiftUser $assignment): bool => (bool) $assignment->user->receives_notification_emails,
         );
         [$enabledOnHoliday, $disabledOnHoliday] = $this->getShiftReminderAssignments
-            ->onHoliday($shiftDate)->get()->partition($isEnabled);
-        $dateLabel = $shiftDate->format('j F Y');
+            ->onHoliday($shiftDates['start'], $shiftDates['end'])->get()->partition($isEnabled);
 
         return new EmailSendPreviewData(
             sends_at: $sendsAt->toIso8601String(),
             sends_at_label: $sendsAt->format('D j M Y, g:i A T'),
-            period_start: $dateLabel,
-            period_end: $dateLabel,
-            period_label: $shiftDate->format('D j M Y'),
+            period_start: $shiftDates['start']->format('j F Y'),
+            period_end: $shiftDates['end']->format('j F Y'),
+            period_label: $shiftDates['start']->isSameDay($shiftDates['end'])
+                ? $shiftDates['end']->format('D j M Y')
+                : $shiftDates['start']->format('D j M Y').' – '.$shiftDates['end']->format('D j M Y'),
             enabled: $this->schedule->isEnabled(),
             recipients: $this->volunteersWithCounts($toEmail)->all(),
             disabled_volunteers: $this->volunteersWithCounts($disabledNotOnHoliday->concat($disabledOnHoliday))->all(),
             on_holiday: $this->volunteersWithCounts($enabledOnHoliday)->all(),
             opted_out: $this->volunteersWithCounts($optedOut)->all(),
             already_emailed: $this->volunteersWithCounts(
-                $this->getShiftReminderAssignments->alreadyReminded($shiftDate)->get(),
+                $this->getShiftReminderAssignments->alreadyReminded($shiftDates['start'], $shiftDates['end'])->get(),
             )->all(),
         );
     }

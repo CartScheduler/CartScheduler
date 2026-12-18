@@ -18,6 +18,8 @@ class UpdateShiftReminderSettingsController extends Controller
     {
         $this->ensureAllowedSettingsUser($request);
 
+        // Reload first, so a send that finished while this request was running keeps the last sent day it recorded.
+        $settings->refresh();
         $settings->enabled = $request->boolean('enabled');
         $settings->sendAt = $request->validated('send_at');
         $settings->daysBefore = (int) $request->validated('days_before');

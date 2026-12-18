@@ -19,14 +19,15 @@ readonly class GetShiftReminderAssignments
     public function __construct(private GeneralSettings $settings) {}
 
     /**
-     * Assignments not yet reminded: the ones the next send will cover.
+     * Assignments not yet reminded: the ones the next send will cover. An Assignment skipped because its volunteer
+     * had turned off Notification emails counts as covered, as it does for the release email.
      *
      * @return Builder<ShiftUser>
      */
-    public function notYetReminded(Carbon $shiftDate): Builder
+    public function notYetReminded(Carbon $start, Carbon $end): Builder
     {
-        return $this->onDate($shiftDate)
-            ->whereDoesntHave('notificationLogs', $this->activeReminder(...))
+        return $this->onDates($start, $end)
+            ->whereDoesntHave('notificationLogs', fn (Builder $logs) => $logs->coversAssignments(NotificationType::ShiftReminder))
             ->when($this->holidaysApply(), fn (Builder $query) => $query->notDuringOwnHoliday());
     }
 
@@ -36,10 +37,10 @@ readonly class GetShiftReminderAssignments
      *
      * @return Builder<ShiftUser>
      */
-    public function onHoliday(Carbon $shiftDate): Builder
+    public function onHoliday(Carbon $start, Carbon $end): Builder
     {
-        return $this->onDate($shiftDate)
-            ->whereDoesntHave('notificationLogs', $this->activeReminder(...))
+        return $this->onDates($start, $end)
+            ->whereDoesntHave('notificationLogs', fn (Builder $logs) => $logs->coversAssignments(NotificationType::ShiftReminder))
             ->when(
                 $this->holidaysApply(),
                 fn (Builder $query) => $query->duringOwnHoliday(),
@@ -52,20 +53,28 @@ readonly class GetShiftReminderAssignments
      *
      * @return Builder<ShiftUser>
      */
-    public function alreadyReminded(Carbon $shiftDate): Builder
+    public function alreadyReminded(Carbon $start, Carbon $end): Builder
     {
-        return $this->onDate($shiftDate)
+        return $this->onDates($start, $end)
             ->whereHas('notificationLogs', $this->activeReminder(...));
     }
 
     /**
+     * Assignments on the given shift dates, on enabled shifts at enabled locations: no one is reminded to turn up
+     * for a shift or location that has been switched off.
+     *
      * @return Builder<ShiftUser>
      */
-    private function onDate(Carbon $shiftDate): Builder
+    private function onDates(Carbon $start, Carbon $end): Builder
     {
         return ShiftUser::query()
             ->with('user')
-            ->whereDate('shift_date', $shiftDate->toDateString());
+            ->whereDate('shift_date', '>=', $start->toDateString())
+            ->whereDate('shift_date', '<=', $end->toDateString())
+            ->whereHas('shift', fn (Builder $shifts) => $shifts
+                ->where('is_enabled', true)
+                ->whereHas('location', fn (Builder $locations) => $locations->where('is_enabled', true)))
+            ->orderBy('shift_date');
     }
 
     /**

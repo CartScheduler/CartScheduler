@@ -2,11 +2,13 @@
 
 namespace App\Actions;
 
+use App\Models\ShiftUser;
 use App\Models\User;
 use App\Notifications\NotificationLogger;
 use App\Notifications\ShiftReminderNotification;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Throwable;
 
 /**
  * Sends today's Shift Reminders: one email per volunteer, listing their Assignments on the shift date the
@@ -21,36 +23,39 @@ readonly class SendShiftReminders
     ) {}
 
     /**
-     * Does nothing until today's send is due, then sends once. Volunteers who turned off Notification emails are
-     * not emailed, and not counted, but the log records them as skipped.
+     * Does nothing until today's send is due, then sends once. Each volunteer gets one email per shift date.
+     * Volunteers who turned off Notification emails are not emailed, and not counted, but the log records them as
+     * skipped. One volunteer's failed email is reported and logged, and does not stop the others.
      *
-     * @param  bool  $force  Send for today's shift date even if it isn't due yet or was already sent today.
+     * @param  bool  $force  Send for today's shift dates even if it isn't due yet or was already sent today. A forced
+     *                       send is not recorded as today's send, so the scheduled one still goes out at its time and
+     *                       reaches anyone assigned since; no one is reminded twice.
      * @return array{users_notified: int, assignments_notified: int}
      */
     public function execute(bool $force = false, ?Carbon $now = null): array
     {
         $now ??= Carbon::now();
+        $isDue = $this->schedule->isDue($now);
 
-        if (! $force && ! $this->schedule->isDue($now)) {
+        if (! $force && ! $isDue) {
             return ['users_notified' => 0, 'assignments_notified' => 0];
         }
 
-        $shiftDate = $this->schedule->shiftDateFor($now);
-        $reminder = ['date' => $shiftDate->format('l, j F Y')];
-        $usersNotified = 0;
+        $shiftDates = $this->schedule->shiftDatesFor($now);
+        $notifiedUserIds = [];
         $assignmentsNotified = 0;
 
-        $this->getShiftReminderAssignments->notYetReminded($shiftDate)
+        $this->getShiftReminderAssignments->notYetReminded($shiftDates['start'], $shiftDates['end'])
             ->whereHas('user', fn ($query) => $query->enabled()->whereNotNull('email'))
             ->get()
-            ->groupBy('user_id')
-            ->each(function (Collection $userAssignments) use ($reminder, &$usersNotified, &$assignmentsNotified) {
+            ->groupBy(fn (ShiftUser $assignment) => $assignment->user_id.'|'.Carbon::parse($assignment->shift_date)->toDateString())
+            ->each(function (Collection $userAssignments) use (&$notifiedUserIds, &$assignmentsNotified) {
                 /** @var User $user */
                 $user = $userAssignments->first()->user;
 
                 $notification = new ShiftReminderNotification(
                     $userAssignments->pluck('id')->map(fn ($id) => (int) $id)->values()->all(),
-                    $reminder,
+                    ['date' => Carbon::parse($userAssignments->first()->shift_date)->format('l, j F Y')],
                 );
 
                 if (! $user->receives_notification_emails) {
@@ -59,16 +64,26 @@ readonly class SendShiftReminders
                     return;
                 }
 
-                $user->notify($notification);
+                try {
+                    $user->notify($notification);
+                } catch (Throwable $exception) {
+                    // Only reached when the queue is off (sync) and the email fails as it is sent. The Notification
+                    // Log already records the failure, so it can be resent from there.
+                    report($exception);
 
-                $usersNotified++;
+                    return;
+                }
+
+                $notifiedUserIds[$user->id] = true;
                 $assignmentsNotified += $userAssignments->count();
             });
 
-        $this->schedule->markSentOn($now);
+        if ($isDue) {
+            $this->schedule->markSentOn($now, $shiftDates['end']);
+        }
 
         return [
-            'users_notified' => $usersNotified,
+            'users_notified' => count($notifiedUserIds),
             'assignments_notified' => $assignmentsNotified,
         ];
     }

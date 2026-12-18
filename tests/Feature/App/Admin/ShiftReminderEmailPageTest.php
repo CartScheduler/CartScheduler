@@ -5,6 +5,7 @@ use App\Models\User;
 use App\Settings\GeneralSettings;
 use App\Settings\ShiftReminderSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
 
 uses(RefreshDatabase::class);
@@ -56,6 +57,28 @@ test('the edit page defers a preview of the next reminder send', function () {
                 ->where('sendPreview.enabled', false)
                 ->has('sendPreview.recipients')
                 ->has('sendPreview.opted_out')));
+});
+
+test('saving the reminder settings keeps the last send a send recorded while the page was open', function () {
+    app(ShiftReminderSettings::class)->refresh();
+    DB::table('settings')->where('group', 'shift_reminders')->where('name', 'lastSentOn')
+        ->update(['payload' => json_encode('2023-02-06')]);
+    DB::table('settings')->where('group', 'shift_reminders')->where('name', 'coveredThrough')
+        ->update(['payload' => json_encode('2023-02-08')]);
+
+    $this->actingAs($this->admin)
+        ->from(route('admin.emails.edit', $this->template))
+        ->put(route('admin.emails.shift-reminder-settings.update'), [
+            'enabled' => true,
+            'send_at' => '18:30',
+            'days_before' => 3,
+        ])
+        ->assertRedirect();
+
+    $settings = app(ShiftReminderSettings::class)->refresh();
+    expect($settings->lastSentOn)->toBe('2023-02-06')
+        ->and($settings->coveredThrough)->toBe('2023-02-08')
+        ->and($settings->daysBefore)->toBe(3);
 });
 
 test('an allowed admin can change the reminder settings', function () {

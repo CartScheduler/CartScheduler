@@ -5,7 +5,6 @@ namespace App\Actions;
 use App\Enums\NotificationStatus;
 use App\Enums\NotificationType;
 use App\Models\ShiftUser;
-use App\Notifications\NotificationLogger;
 use App\Settings\GeneralSettings;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -29,7 +28,7 @@ readonly class GetReleasePeriodAssignments
     public function notYetEmailed(Carbon $start, Carbon $end): Builder
     {
         return $this->inPeriod($start, $end)
-            ->whereDoesntHave('notificationLogs', $this->releasedEmailDealtWith(...))
+            ->whereDoesntHave('notificationLogs', fn (Builder $logs) => $logs->coversAssignments(NotificationType::ShiftAssignmentsReleased))
             ->when($this->holidaysApply(), fn (Builder $query) => $query->notDuringOwnHoliday());
     }
 
@@ -42,7 +41,7 @@ readonly class GetReleasePeriodAssignments
     public function onHoliday(Carbon $start, Carbon $end): Builder
     {
         return $this->inPeriod($start, $end)
-            ->whereDoesntHave('notificationLogs', $this->releasedEmailDealtWith(...))
+            ->whereDoesntHave('notificationLogs', fn (Builder $logs) => $logs->coversAssignments(NotificationType::ShiftAssignmentsReleased))
             ->when(
                 $this->holidaysApply(),
                 fn (Builder $query) => $query->duringOwnHoliday(),
@@ -85,18 +84,5 @@ readonly class GetReleasePeriodAssignments
     {
         $query->where('type', NotificationType::ShiftAssignmentsReleased->value)
             ->whereIn('status', NotificationStatus::active());
-    }
-
-    /**
-     * Emailed (or on its way), or skipped because the volunteer had turned off Notification emails.
-     */
-    private function releasedEmailDealtWith(Builder $query): void
-    {
-        $query->where('type', NotificationType::ShiftAssignmentsReleased->value)
-            ->where(fn (Builder $query) => $query
-                ->whereIn('status', NotificationStatus::active())
-                ->orWhere(fn (Builder $query) => $query
-                    ->where('status', NotificationStatus::Skipped)
-                    ->where('error', NotificationLogger::TURNED_OFF_NOTIFICATION_EMAILS)));
     }
 }

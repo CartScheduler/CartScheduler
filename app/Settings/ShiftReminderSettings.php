@@ -20,6 +20,12 @@ class ShiftReminderSettings extends Settings
     /** The date (Y-m-d) of the last send, so a day is only sent once however often the scheduler checks. */
     public ?string $lastSentOn;
 
+    /**
+     * The last shift date (Y-m-d) a scheduled send has covered. When Days before is raised, the next send also covers
+     * the dates between this and its own shift date, which no send would otherwise reach.
+     */
+    public ?string $coveredThrough;
+
     public static function group(): string
     {
         return 'shift_reminders';
