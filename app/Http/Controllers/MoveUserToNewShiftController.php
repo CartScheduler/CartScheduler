@@ -7,10 +7,13 @@ use App\Actions\ErrorApiResource;
 use App\Actions\ValidateShiftIsAvailableAction;
 use App\Actions\ValidateShiftIsNotFullAction;
 use App\Actions\ValidateVolunteerIsAllowedToBeRosteredAction;
+use App\Enums\AssignmentSource;
+use App\Events\AssignmentRemoved;
 use App\Exceptions\ShiftAvailabilityException;
 use App\Http\Requests\MoveUserToNewShiftRequest;
 use App\Models\Location;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 class MoveUserToNewShiftController extends Controller
@@ -48,10 +51,11 @@ class MoveUserToNewShiftController extends Controller
             $this->validateShiftIsNotFullAction->execute($newShift, $date);
 
             DB::transaction(
-                function () use ($date, $location, $newShift, $userId, $oldShift) {
+                function () use ($date, $location, $newShift, $userId, $oldShift, $request) {
                     $oldShift->detachUserOnDate($userId, $date);
+                    AssignmentRemoved::dispatch($oldShift->id, $userId, $date->toDateString(), $oldShift->location->name, $request->user()->id, AssignmentSource::Admin, CarbonImmutable::now());
 
-                    $this->doShiftReservation->execute($newShift, $location, $userId, $date);
+                    $this->doShiftReservation->execute($newShift, $location, $userId, $date, $request->user(), AssignmentSource::Admin);
                 });
         } catch (ShiftAvailabilityException $e) {
             return ErrorApiResource::create($e->getMessage(), $e->getExceptionType(), 422);

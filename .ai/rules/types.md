@@ -18,3 +18,6 @@ Components are checked by `vue-tsc`, which reads the SFCs themselves, so there i
 
 ## PrimeVue claims global component names
 PrimeVue's own `.d.ts` files augment `vue`'s `GlobalComponents` with unprefixed names (`DataTable`, and others) regardless of the `P` prefix the resolver uses at runtime. A local component sharing one of those names resolves correctly at runtime but types as PrimeVue's, giving errors that name props you never wrote. Rename the local component — `Components/EasyDataTable.vue` is the precedent.
+
+## typescript:transform reports an ESLint failure after writing the types
+`sail artisan typescript:transform` writes laravel.d.ts first, then runs `npx eslint --fix` on it. If that ESLint step fails, the command prints a ProcessFailedException, but the types are already written. Read the ESLint error: a PHP `array` property becomes `Array<any>`, which no-explicit-any rejects. Fix it in the Data class with a valid `#[LiteralTypeScriptType('string[]')]` (or similar), then run the transform again.

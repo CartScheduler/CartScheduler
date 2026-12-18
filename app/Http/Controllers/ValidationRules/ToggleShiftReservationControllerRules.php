@@ -8,6 +8,7 @@ use App\Models\Location;
 use App\Models\Shift;
 use App\Models\ShiftUser;
 use App\Models\User;
+use App\Settings\GeneralSettings;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonPeriod;
 use Closure;
@@ -24,6 +25,7 @@ readonly class ToggleShiftReservationControllerRules
     public function __construct(
         private GetMaxShiftReservationDateAllowed $getMaxShiftReservationDateAllowed,
         private ValidateVolunteerIsAllowedToBeRosteredAction $validateVolunteerIsAllowedToBeRosteredAction,
+        private GeneralSettings $settings,
     ) {}
 
     // TODO Can this be migrated to a FormRequest class?
@@ -68,6 +70,7 @@ readonly class ToggleShiftReservationControllerRules
                     $this->isOverlappingShift($user, $shiftDate, $data['shift'], $isAdmin, $fail);
                     $this->isUserAllowedToReserveShifts($user, $shiftDate, $data['shift'], $fail);
                     $this->isUserActive($user, $data, $fail);
+                    $this->isVolunteerOnHoliday($user, $shiftDate, $isAdmin, $fail);
                 },
             ],
             'do_reserve' => ['required', 'boolean'],
@@ -203,6 +206,26 @@ readonly class ToggleShiftReservationControllerRules
         $maxShiftReservationDateAllowed = $this->getMaxShiftReservationDateAllowed->execute();
         if ($shiftDate->isAfter($maxShiftReservationDateAllowed)) {
             $fail($this->getMaxShiftReservationDateAllowed->getFailMessage());
+        }
+    }
+
+    /**
+     * A volunteer cannot book a shift during their own Holiday. Admins may still assign them (they get a warning
+     * in the UI instead), and the check only applies while volunteers can see and edit their Holidays.
+     */
+    private function isVolunteerOnHoliday(User $user, CarbonImmutable $shiftDate, bool $isAdmin, Closure $fail): void
+    {
+        if ($isAdmin || ! $this->settings->enableUserAvailability) {
+            return;
+        }
+
+        $isOnHoliday = $user->vacations()
+            ->whereDate('start_date', '<=', $shiftDate->toDateString())
+            ->whereDate('end_date', '>=', $shiftDate->toDateString())
+            ->exists();
+
+        if ($isOnHoliday) {
+            $fail("Sorry, you're on holiday on this date. If your holiday has changed, update it on your availability page first.");
         }
     }
 

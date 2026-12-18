@@ -10,4 +10,5 @@ enum CacheKey: string
     case OutstandingReports = 'outstanding-reports';
     case QueueHeartbeat = 'queue-heartbeat';
     case SchedulerHeartbeat = 'scheduler-heartbeat';
+    case PendingAssignmentActivity = 'pending-assignment-activity';
 }

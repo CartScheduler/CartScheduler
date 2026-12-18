@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\AssignmentSource;
 use App\Enums\DBPeriod;
 use App\Enums\NotificationStatus;
 use App\Enums\NotificationType;
@@ -114,7 +115,7 @@ test('the queued job stores ids and dates but no names or phone numbers', functi
         'name' => 'Pat Partner',
         'mobile_phone' => '0499888777',
     ]);
-    $partner->attachShiftOnDate($shiftUser->shift, '2023-02-14');
+    $partner->attachShiftOnDate($shiftUser->shift, '2023-02-14', $partner, AssignmentSource::SelfBooked);
     Config::set('queue.default', 'database');
 
     $user->notify(releasedShiftsNotification([$shiftUser->id]));
@@ -133,7 +134,7 @@ test('the email lists other volunteers as they are when it is sent', function ()
     $user->notify(releasedShiftsNotification([$shiftUser->id]));
 
     $partner = User::factory()->userRoleUser()->enabled()->create(['name' => 'Late Joiner']);
-    $partner->attachShiftOnDate($shiftUser->shift, '2023-02-14');
+    $partner->attachShiftOnDate($shiftUser->shift, '2023-02-14', $partner, AssignmentSource::SelfBooked);
 
     $this->artisan('queue:work', ['--once' => true, '--sleep' => 0])->assertSuccessful();
 
@@ -158,7 +159,7 @@ function releasedMailAssignmentFixture(): array
     $user = User::factory()->userRoleUser()->enabled()->create();
     $location = Location::factory()->create();
     $shift = Shift::factory()->everyDay9am()->for($location)->create();
-    $user->attachShiftOnDate($shift, '2023-02-14');
+    $user->attachShiftOnDate($shift, '2023-02-14', $user, AssignmentSource::SelfBooked);
 
     $shiftUser = ShiftUser::query()->where('user_id', $user->id)->firstOrFail();
 

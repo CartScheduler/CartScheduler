@@ -11,7 +11,7 @@ vi.mock("@inertiajs/vue3", () => ({
 
 const stubs = {
   PageHeader: { template: "<div><slot /></div>" },
-  CartReservationManagement: { template: "<div data-testid='reservations' />" },
+  CartReservationManagement: { props: ["openOnDate"], template: "<div data-testid='reservations' :data-open-on-date='openOnDate' />" },
   FilledShiftsChart: { template: "<div data-testid='chart' />" },
   Tags: { template: "<div data-testid='tags' />" },
 };
@@ -143,5 +143,11 @@ describe("Admin Dashboard", () => {
     });
 
     expect(queryByTestId("notifications-failed")).toBeNull();
+  });
+
+  it("hands the requested date to the shifts panel, so it opens on that day", () => {
+    const { getByTestId } = renderDashboard({ openOnDate: "2030-05-10" });
+
+    expect(getByTestId("reservations").getAttribute("data-open-on-date")).toBe("2030-05-10");
   });
 });
