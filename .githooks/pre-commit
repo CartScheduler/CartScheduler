@@ -1,0 +1,30 @@
+#!/bin/sh
+#
+# Refuses a commit that adds a call to ray(), dd() or dump() in PHP or Blade. Ray is a dev dependency, so such a call
+# would fail in production. tests/Unit/DebugCallsTest.php runs the same check in CI.
+#
+# Composer turns this hook on for development installs (core.hooksPath = .githooks). To commit anyway, which CI will
+# still catch: git commit --no-verify
+
+pattern_file="$(git rev-parse --show-toplevel)/.githooks/debug-call-pattern.txt"
+[ -f "$pattern_file" ] || exit 0
+pattern="$(cat "$pattern_file")"
+
+found=0
+for file in $(git diff --cached --name-only --diff-filter=ACM -- '*.php'); do
+    case "$file" in
+        tests/*|vendor/*|ray.php) continue ;;
+    esac
+    matches="$(git diff --cached -U0 -- "$file" | grep '^+' | grep -v '^+++' | cut -c2- | DEBUG_CALL_PATTERN="$pattern" perl -ne 'print if /$ENV{DEBUG_CALL_PATTERN}/')"
+    if [ -n "$matches" ]; then
+        echo "$file:" >&2
+        echo "$matches" | sed 's/^/    /' >&2
+        found=1
+    fi
+done
+
+if [ "$found" -eq 1 ]; then
+    echo >&2
+    echo "Remove the ray(), dd() or dump() calls above before committing: Ray is not installed in production." >&2
+    exit 1
+fi

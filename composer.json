@@ -24,7 +24,6 @@
     "psr/simple-cache": "^3.0.0",
     "spatie/laravel-activitylog": "^4.7",
     "spatie/laravel-data": "^4.17",
-    "spatie/laravel-ray": "^1.36.2",
     "spatie/laravel-settings": "^3.3.2",
     "spatie/laravel-tags": "^4.6.1",
     "spatie/laravel-typescript-transformer": "^2.5",
@@ -51,7 +50,8 @@
     "phpunit/phpunit": "^12.5",
     "rector/rector": "^2.1.7",
     "roave/security-advisories": "dev-latest",
-    "spatie/laravel-ignition": "^2.8.0"
+    "spatie/laravel-ignition": "^2.8.0",
+    "spatie/laravel-ray": "^1.36.2"
   },
   "autoload": {
     "psr-4": {
@@ -71,6 +71,7 @@
     "post-autoload-dump": [
       "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
       "@php artisan package:discover --ansi",
+      "@php -r \"if (getenv('COMPOSER_DEV_MODE') && is_dir('.git') && trim((string) shell_exec('git config --get core.hooksPath 2>/dev/null')) === '') { exec('git config core.hooksPath .githooks 2>/dev/null'); }\"",
       "@php -r \"if (getenv('COMPOSER_DEV_MODE')) passthru('composer audit');\"",
       "@php -r \"if (getenv('COMPOSER_DEV_MODE')) passthru('which npm > /dev/null && npm audit || echo \\'npm not found, skipping npm audit\\'');\"",
       "# *** DON'T FORGET TO RUN: snyk test ***"

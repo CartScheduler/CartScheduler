@@ -6,9 +6,10 @@ return [
     /*
     * This setting controls whether data should be sent to Ray.
     *
-    * By default, `ray()` will only transmit data in non-production environments.
+    * Only in a local environment unless RAY_ENABLED says otherwise. This file takes precedence over the package's own
+    * default, so it must never default to on. Ray is a dev dependency and is not installed in production at all.
     */
-    'enable' => env('RAY_ENABLED', true),
+    'enable' => env('RAY_ENABLED', env('APP_ENV') === 'local'),
 
     /*
     * When enabled, all cache events  will automatically be sent to Ray.

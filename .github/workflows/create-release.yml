@@ -77,6 +77,7 @@ jobs:
             tailwind.config.js
             web-types.json
             rector.php
+            ray.php
             deploy.php
             hosts.yml.example
             /*resources/css/*

@@ -1,0 +1,1 @@
+(^|[^\w$>:\\])(ray|rd|dd|dump|var_dump)\s*\(|->ray\(|\bRay::|@(dd|dump)\b
