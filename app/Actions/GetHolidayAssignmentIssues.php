@@ -93,34 +93,6 @@ class GetHolidayAssignmentIssues
     }
 
     /**
-     * Only shifts that run on the assignment's date: the dashboard (GetLocationsForShifts) shows no others, so an
-     * issue on one could not be cleared from there. The shift's weekday must be ticked and the date must fall within
-     * its available_from and available_to, which are stored as start-of-day and end-of-day times.
-     *
-     * @param  Builder<ShiftUser>  $query
-     * @return Builder<ShiftUser>
-     */
-    private function whereShiftRunsOnAssignmentDate(Builder $query): Builder
-    {
-        return $query
-            ->where(fn (Builder $query) => $query
-                ->whereNull('shifts.available_from')
-                ->orWhereRaw('DATE(shifts.available_from) <= shift_user.shift_date'))
-            ->where(fn (Builder $query) => $query
-                ->whereNull('shifts.available_to')
-                ->orWhereRaw('DATE(shifts.available_to) >= shift_user.shift_date'))
-            ->whereRaw('CASE DAYOFWEEK(shift_user.shift_date)
-                            WHEN 1 THEN shifts.day_sunday
-                            WHEN 2 THEN shifts.day_monday
-                            WHEN 3 THEN shifts.day_tuesday
-                            WHEN 4 THEN shifts.day_wednesday
-                            WHEN 5 THEN shifts.day_thursday
-                            WHEN 6 THEN shifts.day_friday
-                            WHEN 7 THEN shifts.day_saturday
-                        END = 1');
-    }
-
-    /**
      * shift_date is a DATE column with its own index, so it is compared directly to keep the index usable. The Holiday
      * match itself lives in ShiftUser::scopeDuringOwnHoliday(), shared with the Shift Assignments Released email.
      *
@@ -137,7 +109,7 @@ class GetHolidayAssignmentIssues
             ->where('locations.is_enabled', true)
             ->where('users.is_enabled', true)
             ->where('shift_user.shift_date', '>=', today()->toDateString())
-            ->where(fn (Builder $query) => $this->whereShiftRunsOnAssignmentDate($query))
+            ->where(fn (Builder $query) => ShiftUser::whereShiftRunsOnAssignmentDate($query))
             ->duringOwnHoliday();
     }
 }

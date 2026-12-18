@@ -3,6 +3,7 @@
 use App\Mail\EmailTemplateRenderer;
 use App\Models\User;
 use App\Settings\GeneralSettings;
+use Illuminate\Mail\Markdown;
 use Illuminate\Support\Facades\Config;
 
 beforeEach(function () {
@@ -238,7 +239,24 @@ test('placeholder values inside loops are html escaped', function () {
         ['shifts' => [['other_volunteers' => [['name' => 'Bob <script>alert(1)</script>']]]]],
     );
 
-    expect($rendered)->toBe('Bob &lt;script&gt;alert(1)&lt;/script&gt;');
+    expect($rendered)->toBe('Bob &lt;script&gt;alert&#40;1&#41;&lt;/script&gt;');
+});
+
+test('Markdown characters in a placeholder value are shown as typed, never as a link, image or emphasis', function () {
+    $renderer = app(EmailTemplateRenderer::class);
+    $body = $renderer->replacePlaceholders(
+        "Dear {{ user.name }},\n\n<ul><li>{{ volunteer_name }}</li></ul>",
+        'shift-reminder',
+        ['user' => ['name' => 'Bob [click](http://evil.test) ![x](http://evil.test/x.png) *Smith* O\'Neil & Co'],
+            'volunteer_name' => 'Tom_Jones'],
+    );
+    $html = (string) app(Markdown::class)->render('emails.dynamic-template', ['body' => $body]);
+
+    expect($html)->toContain("Dear Bob [click](http://evil.test) ![x](http://evil.test/x.png) *Smith* O'Neil &amp; Co,")
+        ->toContain('Tom_Jones')
+        ->not->toContain('href="http://evil.test')
+        ->not->toContain('<img')
+        ->not->toContain('<em>');
 });
 
 test('placeholder values cannot inject another placeholder', function () {

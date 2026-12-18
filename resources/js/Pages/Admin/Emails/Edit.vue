@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { router } from "@inertiajs/vue3";
 import EmailTemplateForm from "./Partials/EmailTemplateForm.vue";
+import ShiftReminderSettingsForm from "./Partials/ShiftReminderSettingsForm.vue";
 
 defineProps<{
   template: App.Data.EmailTemplateData;
-  releasePreview?: App.Data.ShiftAssignmentsReleasedPreviewData | null;
+  sendPreview?: App.Data.EmailSendPreviewData | null;
+  reminderSettings?: App.Data.ShiftReminderSettingsData | null;
 }>();
 
 const listRouteAction = () => {
@@ -19,9 +21,11 @@ const listRouteAction = () => {
       <BackButton class="mx-3" outline @click.prevent="listRouteAction" />
     </div>
   </PageHeader>
-  <div class="max-w-7xl mx-auto py-10 sm:px-6 lg:px-8">
+  <div class="max-w-7xl mx-auto py-10 sm:px-6 lg:px-8 flex flex-col gap-6">
+    <ShiftReminderSettingsForm v-if="reminderSettings" :settings="reminderSettings" />
     <EmailTemplateForm :template="template"
-                       :release-preview="releasePreview"
+                       :send-preview="sendPreview"
+                       :settings-on-page="!!reminderSettings"
                        @cancel="listRouteAction" />
   </div>
 </template>

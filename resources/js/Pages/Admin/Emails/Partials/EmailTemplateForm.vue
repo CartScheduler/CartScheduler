@@ -9,7 +9,9 @@ import PlaceholderPanel from "./PlaceholderPanel.vue";
 
 const { template } = defineProps<{
   template: App.Data.EmailTemplateData;
-  releasePreview?: App.Data.ShiftAssignmentsReleasedPreviewData | null | undefined;
+  sendPreview?: App.Data.EmailSendPreviewData | null | undefined;
+  /** Whether the page has its own settings that switch this email on, rather than the IT team's config. */
+  settingsOnPage?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -46,7 +48,7 @@ const submit = () => {
 
 <template>
   <form class="flex flex-col gap-6" @submit.prevent="submit">
-    <EmailTemplateMeta :template="template" :release-preview="releasePreview" />
+    <EmailTemplateMeta :template="template" :send-preview="sendPreview" :settings-on-page="settingsOnPage" />
 
     <div class="flex flex-col rounded-lg border std-border bg-panel dark:bg-panel-dark overflow-hidden">
       <div class="flex border-b std-border" role="tablist">

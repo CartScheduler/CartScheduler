@@ -28,7 +28,7 @@ test('allowed admin can view email templates index', function () {
         ->assertOk()
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->component('Admin/Emails/List')
-            ->has('templates', 2)
+            ->has('templates', 3)
             ->has('templates.0', fn (AssertableInertia $template) => $template
                 ->has('id')
                 ->has('key')
@@ -159,12 +159,12 @@ test('shift assignments edit page defers a preview of the next send', function (
         ->get("/admin/emails/{$template->id}/edit")
         ->assertOk()
         ->assertInertia(fn (AssertableInertia $page) => $page
-            ->missing('releasePreview')
+            ->missing('sendPreview')
             ->loadDeferredProps(fn (AssertableInertia $reload) => $reload
-                ->where('releasePreview.period_label', 'Mon 13 Feb 2023 – Sun 19 Feb 2023')
-                ->where('releasePreview.enabled', true)
-                ->has('releasePreview.recipients')
-                ->has('releasePreview.disabled_volunteers')));
+                ->where('sendPreview.period_label', 'Mon 13 Feb 2023 – Sun 19 Feb 2023')
+                ->where('sendPreview.enabled', true)
+                ->has('sendPreview.recipients')
+                ->has('sendPreview.disabled_volunteers')));
 });
 
 test('shift assignments preview still loads when the email is disabled', function () {
@@ -182,7 +182,7 @@ test('shift assignments preview still loads when the email is disabled', functio
         ->get("/admin/emails/{$template->id}/edit")
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->loadDeferredProps(fn (AssertableInertia $reload) => $reload
-                ->where('releasePreview.enabled', false)));
+                ->where('sendPreview.enabled', false)));
 });
 
 test('other email templates have no release preview', function () {
@@ -197,9 +197,9 @@ test('other email templates have no release preview', function () {
     $response = $this->actingAs($admin)
         ->get("/admin/emails/{$template->id}/edit")
         ->assertOk()
-        ->assertInertia(fn (AssertableInertia $page) => $page->where('releasePreview', null));
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('sendPreview', null));
 
-    expect(collect($response->viewData('page')['deferredProps'] ?? [])->flatten()->all())->not->toContain('releasePreview');
+    expect(collect($response->viewData('page')['deferredProps'] ?? [])->flatten()->all())->not->toContain('sendPreview');
 });
 
 test('allowed admin can update system email template', function () {
@@ -484,7 +484,7 @@ test('the release preview loads in its own request, not behind the assignment is
     $response = $this->actingAs($admin)->get("/admin/emails/{$template->id}/edit")->assertOk();
 
     expect($response->viewData('page')['deferredProps'])->toEqualCanonicalizing([
-        'default' => ['releasePreview'],
+        'default' => ['sendPreview'],
         'assignment-issues' => ['assignmentIssueCount'],
     ]);
 });

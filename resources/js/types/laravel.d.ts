@@ -66,6 +66,24 @@ declare namespace App.Data {
     collection?: string;
     item?: string;
   };
+  export type EmailSendPreviewData = {
+    sends_at: string;
+    sends_at_label: string;
+    period_start: string;
+    period_end: string;
+    period_label: string;
+    enabled: boolean;
+    recipients: Array<App.Data.EmailSendPreviewRecipientData>;
+    disabled_volunteers: Array<App.Data.EmailSendPreviewRecipientData>;
+    on_holiday: Array<App.Data.EmailSendPreviewRecipientData>;
+    opted_out: Array<App.Data.EmailSendPreviewRecipientData>;
+    already_emailed: Array<App.Data.EmailSendPreviewRecipientData>;
+  };
+  export type EmailSendPreviewRecipientData = {
+    name: string;
+    email: string;
+    assignment_count: number;
+  };
   export type EmailTemplateData = {
     id: number;
     key: string;
@@ -240,11 +258,6 @@ declare namespace App.Data {
     worker_last_ran_at?: string;
     scheduler_last_ran_at?: string;
   };
-  export type ReleasePreviewRecipientData = {
-    name: string;
-    email: string;
-    assignment_count: number;
-  };
   export type ReportMetadataData = {
     shift_id: number;
     shift_time: string;
@@ -288,19 +301,6 @@ declare namespace App.Data {
     available_to?: string;
     is_enabled: boolean;
   };
-  export type ShiftAssignmentsReleasedPreviewData = {
-    sends_at: string;
-    sends_at_label: string;
-    period_start: string;
-    period_end: string;
-    period_label: string;
-    enabled: boolean;
-    recipients: Array<App.Data.ReleasePreviewRecipientData>;
-    disabled_volunteers: Array<App.Data.ReleasePreviewRecipientData>;
-    on_holiday: Array<App.Data.ReleasePreviewRecipientData>;
-    opted_out: Array<App.Data.ReleasePreviewRecipientData>;
-    already_emailed: Array<App.Data.ReleasePreviewRecipientData>;
-  };
   export type ShiftData = {
     id: number;
     start_time: string;
@@ -310,6 +310,11 @@ declare namespace App.Data {
     volunteers?: Array<App.Data.UserData>;
     location?: App.Data.LocationData;
     js_days: [boolean, boolean, boolean, boolean, boolean, boolean, boolean];
+  };
+  export type ShiftReminderSettingsData = {
+    enabled: boolean;
+    send_at: string;
+    days_before: number;
   };
   export type SpouseAdminData = {
     id: number;
@@ -376,7 +381,7 @@ declare namespace App.Enums {
   export type EmailTemplateTriggerType = "system" | "manual";
   export type MaritalStatus = "single" | "married" | "separated" | "divorced" | "widowed";
   export type NotificationStatus = "queued" | "sending" | "retrying" | "sent" | "failed" | "skipped";
-  export type NotificationType = "shift-assignments-released" | "user-account-created" | "password-reset" | "verify-email" | "team-invitation";
+  export type NotificationType = "shift-assignments-released" | "shift-reminder" | "user-account-created" | "password-reset" | "verify-email" | "team-invitation";
   export type Role = "admin" | "user";
   export type ServingAs = "field missionary" | "special pioneer" | "bethel family member" | "circuit overseer" | "regular pioneer" | "publisher";
 }

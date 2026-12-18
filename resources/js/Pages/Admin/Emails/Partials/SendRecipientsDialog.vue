@@ -4,7 +4,7 @@ import { computed, ref, watch } from "vue";
 import { statusToneTextClass } from "@/Utils/notificationStatusTone";
 
 const { preview } = defineProps<{
-  preview: App.Data.ShiftAssignmentsReleasedPreviewData;
+  preview: App.Data.EmailSendPreviewData;
 }>();
 
 const visible = defineModel<boolean>("visible", { required: true });

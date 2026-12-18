@@ -8,6 +8,7 @@ use App\Mail\ShiftAssignmentsReleased;
 use App\Models\ShiftUser;
 use App\Models\User;
 use App\Notifications\Concerns\QueuesWithRetries;
+use App\Notifications\Concerns\SkipsWhenNotificationEmailsAreOff;
 use App\Notifications\Contracts\HasLogSubjects;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -16,7 +17,7 @@ use Illuminate\Support\Collection;
 
 class ShiftAssignmentsReleasedNotification extends Notification implements HasLogSubjects, ShouldQueue
 {
-    use Queueable, QueuesWithRetries;
+    use Queueable, QueuesWithRetries, SkipsWhenNotificationEmailsAreOff;
 
     /**
      * Only IDs and the period dates are stored in the queue. Names and phone numbers are looked up
@@ -41,10 +42,7 @@ class ShiftAssignmentsReleasedNotification extends Notification implements HasLo
      */
     public function shouldSend(object $notifiable, string $channel): bool
     {
-        if ($notifiable instanceof User && ! $notifiable->receives_notification_emails) {
-            app(NotificationLogger::class)->finish($this, $channel, NotificationStatus::Skipped,
-                NotificationLogger::TURNED_OFF_NOTIFICATION_EMAILS);
-
+        if ($this->notificationEmailsAreOff($notifiable, $channel)) {
             return false;
         }
 

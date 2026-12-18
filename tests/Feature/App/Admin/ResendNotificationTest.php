@@ -8,6 +8,7 @@ use App\Models\Shift;
 use App\Models\ShiftUser;
 use App\Models\User;
 use App\Notifications\ShiftAssignmentsReleasedNotification;
+use App\Notifications\ShiftReminderNotification;
 use App\Notifications\UserAccountCreatedNotification;
 use App\Settings\GeneralSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -79,6 +80,33 @@ test('a failed shift email is sent again for its upcoming assignments', function
     Notification::assertSentTo($user, ShiftAssignmentsReleasedNotification::class,
         fn (ShiftAssignmentsReleasedNotification $notification) => $notification->shiftUserIds === [$assignment->id]
             && $notification->period['start'] === now()->addDays(3)->format('j F Y'));
+});
+
+test('a failed shift reminder is sent again for its upcoming assignments', function () {
+    Notification::fake();
+    [$user, $assignment, $log] = failedShiftEmailFor(now()->addDays(2)->toDateString());
+    $log->update(['type' => NotificationType::ShiftReminder->value]);
+
+    $this->actingAs($this->admin)
+        ->post("/admin/notifications/{$log->id}/resend")
+        ->assertSessionHas('flash.bannerStyle', 'success');
+
+    Notification::assertSentTo($user, ShiftReminderNotification::class, fn (ShiftReminderNotification $notification) => $notification->shiftUserIds === [$assignment->id]
+        && $notification->reminder['date'] === now()->addDays(2)->format('l, j F Y'));
+});
+
+test('a failed shift reminder for a volunteer who turned off notification emails is not sent again', function () {
+    Notification::fake();
+    [$user, , $log] = failedShiftEmailFor(now()->addDays(2)->toDateString());
+    $log->update(['type' => NotificationType::ShiftReminder->value]);
+    $user->update(['receives_notification_emails' => false, 'name' => 'Otto Optout']);
+
+    $this->actingAs($this->admin)
+        ->post("/admin/notifications/{$log->id}/resend")
+        ->assertSessionHas('flash.bannerStyle', 'danger')
+        ->assertSessionHas('flash.banner', fn (string $banner) => str_contains($banner, 'Otto Optout has turned off notification emails'));
+
+    Notification::assertNothingSent();
 });
 
 test('emails that cannot be rebuilt are not sent again, with the reason why', function (NotificationLog $log, string $reason) {

@@ -8,6 +8,7 @@ use App\Models\NotificationLog;
 use App\Models\ShiftUser;
 use App\Models\User;
 use App\Notifications\ShiftAssignmentsReleasedNotification;
+use App\Notifications\ShiftReminderNotification;
 use App\Notifications\UserAccountCreatedNotification;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -51,12 +52,7 @@ readonly class ResendNotification
             NotificationType::UserAccountCreated => $user->has_logged_in
                 ? "{$user->name} already has a password, so they don't need a welcome email (it's only for setting one up). If they've forgotten their password, use \"Send Password Reset Email\" on their user page."
                 : null,
-            NotificationType::ShiftAssignmentsReleased => match (true) {
-                ! $user->is_enabled => "{$user->name}'s account is disabled. Enable it on the Users page first.",
-                ! $user->receives_notification_emails => "{$user->name} has turned off notification emails. They, or an admin on their user page, can turn them back on.",
-                $this->upcomingAssignments($log)->isEmpty() => 'The shifts in this email have already happened or have been removed, so there is nothing left to tell them about.',
-                default => null,
-            },
+            NotificationType::ShiftAssignmentsReleased, NotificationType::ShiftReminder => $this->reasonShiftEmailCannotBeResent($user, $log),
             NotificationType::PasswordReset => "Password reset links expire, so a new link is needed. Use \"Send Password Reset Email\" on {$user->name}'s user page, or they can use \"Forgot your password?\" on the login page.",
             NotificationType::VerifyEmail => "Verification links expire, so a new one is needed. {$user->name} can ask for another after logging in.",
             NotificationType::TeamInvitation => 'Invitation links are one-off, so send a new invitation instead.',
@@ -76,6 +72,7 @@ readonly class ResendNotification
         match (NotificationType::from($log->type)) {
             NotificationType::UserAccountCreated => $user->notify(new UserAccountCreatedNotification),
             NotificationType::ShiftAssignmentsReleased => $this->resendShiftAssignments($user, $log),
+            NotificationType::ShiftReminder => $this->resendShiftReminder($user, $log),
         };
     }
 
@@ -93,6 +90,26 @@ readonly class ResendNotification
             ->values();
 
         return $this->retryFailedJobs->execute($jobs) > 0;
+    }
+
+    private function reasonShiftEmailCannotBeResent(User $user, NotificationLog $log): ?string
+    {
+        return match (true) {
+            ! $user->is_enabled => "{$user->name}'s account is disabled. Enable it on the Users page first.",
+            ! $user->receives_notification_emails => "{$user->name} has turned off notification emails. They, or an admin on their user page, can turn them back on.",
+            $this->upcomingAssignments($log)->isEmpty() => 'The shifts in this email have already happened or have been removed, so there is nothing left to tell them about.',
+            default => null,
+        };
+    }
+
+    private function resendShiftReminder(User $user, NotificationLog $log): void
+    {
+        $assignments = $this->upcomingAssignments($log);
+
+        $user->notify(new ShiftReminderNotification(
+            $assignments->pluck('id')->map(fn ($id) => (int) $id)->values()->all(),
+            ['date' => Carbon::parse($assignments->min('shift_date'))->format('l, j F Y')],
+        ));
     }
 
     private function resendShiftAssignments(User $user, NotificationLog $log): void
