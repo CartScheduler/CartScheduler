@@ -3,10 +3,12 @@
 namespace App\Actions;
 
 use App\Enums\AssignmentSource;
+use App\Events\AssignmentMade;
 use App\Exceptions\ShiftAvailabilityException;
 use App\Models\Location;
 use App\Models\Shift;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
 
 class DoShiftReservation
@@ -21,14 +23,7 @@ class DoShiftReservation
         $this->validateShiftIsNotFullAction->execute($shift, $shiftDate);
 
         $shift->attachUserOnDate($userId, $shiftDate, $assignedBy, $source);
-        activity()
-            ->performedOn($shift)
-            ->causedBy($assignedBy)
-            ->withProperties([
-                'user_id' => $userId,
-                'shift_date' => $shiftDate,
-                'shift.location.name' => $location->name,
-            ])
-            ->log('shift_reserved');
+
+        AssignmentMade::dispatch($shift->id, $userId, $shiftDate->toDateString(), $location->name, $assignedBy->id, $source, CarbonImmutable::now());
     }
 }

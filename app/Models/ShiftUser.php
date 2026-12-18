@@ -9,13 +9,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Database\Query\Builder as QueryBuilder;
-use Spatie\Activitylog\LogOptions;
-use Spatie\Activitylog\Traits\LogsActivity;
 
 class ShiftUser extends Pivot
 {
     use HasFactory;
-    use LogsActivity;
 
     public $timestamps = false;
 
@@ -83,11 +80,5 @@ class ShiftUser extends Pivot
     public function scopeNotDuringOwnHoliday(Builder $query): void
     {
         $query->whereNot(fn (Builder $assignments) => $assignments->duringOwnHoliday());
-    }
-
-    public function getActivitylogOptions(): LogOptions
-    {
-        return LogOptions::defaults()
-            ->logAll();
     }
 }
