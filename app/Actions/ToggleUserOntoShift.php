@@ -4,10 +4,12 @@ namespace App\Actions;
 
 use App\Enums\AssignmentSource;
 use App\Enums\ToggleReservationStatus;
+use App\Events\AssignmentRemoved;
 use App\Exceptions\ShiftAvailabilityException;
 use App\Models\Location;
 use App\Models\Shift;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -73,15 +75,7 @@ readonly class ToggleUserOntoShift
 
             $this->detachUserFromShift($shift, $shiftDate, $userIdToToggle);
 
-            activity()
-                ->performedOn($shift)
-                ->causedBy($assignedBy)
-                ->withProperties([
-                    'user' => $userIdToToggle,
-                    'shift_date' => $shiftDate,
-                    'shift.location.name' => $location->name,
-                ])
-                ->log('shift_unreserved');
+            AssignmentRemoved::dispatch($shift->id, (int) $userIdToToggle, $shiftDate->toDateString(), $location->name, $assignedBy->id, $source, CarbonImmutable::now());
 
             return ToggleReservationStatus::RESERVATION_REMOVED;
         });

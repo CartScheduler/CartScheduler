@@ -125,7 +125,8 @@ dep ssh my-site        # open a shell in the live release
     If Supervisor (or Forge, systemd) runs a permanent worker instead, set `CA_RUN_QUEUE_WORKER_FROM_SCHEDULER=false`;
     each deployment restarts it automatically.
     **Admin → Queue** shows whether the scheduler and worker are running, and lets you retry failed jobs.
-    **Admin → Notifications** lists every email sent. Local development can leave `QUEUE_CONNECTION=sync`.
+    **Admin → Notifications** lists every email sent. Local development can set `QUEUE_CONNECTION=sync` to run jobs
+    inline; shift changes are then logged straight away instead of once they have settled for 10 minutes.
 1. Create the admin user. Note, this can only be run once. Use `dep ssh my-site`, then:
     ```bash
     php artisan cart-scheduler:create-user "<name>" <email> <phone> <gender> [<password>]

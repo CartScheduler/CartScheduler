@@ -35,3 +35,9 @@ Volunteers can only see and edit Holidays when GeneralSettings::enableUserAvaila
 ## Release Period: code names, and the email trap
 Release Period and Reservation Window are defined in GLOSSARY.md. Code also calls the Release Period "outer reservation slice", "released period" and the placeholder `period`.
 Trap: the send skips assignments already notified and only looks at the current Release Period, so anyone assigned after their period was released never gets this email.
+
+## Assignment changes are announced with events, never logged directly
+Booking, removing or moving a volunteer must dispatch AssignmentMade or AssignmentRemoved (after the database change); DebounceAssignmentActivity turns these into the shift_reserved / shift_unreserved activity log entries. Do not call activity() for assignment changes, or the 10-minute debounce is bypassed. Any new code that adds or removes a ShiftUser row must dispatch one of these events. ShiftUser deliberately has no LogsActivity trait: it would log every booking twice.
+
+## Assignment activity debouncing needs a real queue and a shared cache
+Each change queues RecordAssignmentActivity 10 minutes later; only the latest change for a volunteer, shift and date is logged, and nothing is logged if they end up as they started. With QUEUE_CONNECTION=sync every change is logged straight away. The pending state lives in the default cache, so with several servers the cache must be database or redis: with per-server file caches the jobs cannot see it and every change is logged. A job that finds no pending entry logs its change, so a cache clear can add entries but never lose one.
