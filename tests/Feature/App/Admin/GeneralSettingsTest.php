@@ -8,8 +8,39 @@ use Inertia\Testing\AssertableInertia;
 
 uses(RefreshDatabase::class);
 
-test('admin can edit general settings', function () {
+/**
+ * An admin who may change site settings.
+ */
+function settingsUser(): User
+{
     $admin = User::factory()->adminRoleUser()->create();
+
+    $settings = app(GeneralSettings::class);
+    $settings->allowedSettingsUsers = [$admin->getKey()];
+    $settings->save();
+
+    return $admin;
+}
+
+/**
+ * @return array<string, mixed>
+ */
+function validGeneralSettings(): array
+{
+    return [
+        'siteName' => 'New Site Name',
+        'systemShiftStartHour' => 12,
+        'systemShiftEndHour' => 15,
+        'weekStartsOn' => 0,
+        'enableUserAvailability' => true,
+        'enableUserLocationChoices' => true,
+        'enableShiftRemoveConfirm' => true,
+        'shiftRemoveConfirmMessage' => 'Custom confirmation message',
+    ];
+}
+
+test('admin can edit general settings', function () {
+    $admin = settingsUser();
 
     $generalSettings = $this->app->make(GeneralSettings::class);
 
@@ -47,7 +78,7 @@ test('admin can edit general settings', function () {
 });
 
 test('remove reservation confirmation message is not required when confirmation disabled', function () {
-    $admin = User::factory()->adminRoleUser()->create();
+    $admin = settingsUser();
 
     $this->actingAs($admin)
         ->putJson('/admin/general-settings', [
@@ -64,7 +95,7 @@ test('remove reservation confirmation message is not required when confirmation 
 });
 
 test('remove reservation confirmation message is required when confirmation enabled', function () {
-    $admin = User::factory()->adminRoleUser()->create();
+    $admin = settingsUser();
 
     $this->actingAs($admin)
         ->putJson('/admin/general-settings', [
@@ -82,7 +113,7 @@ test('remove reservation confirmation message is required when confirmation enab
 });
 
 test('the week start must be a day, Sunday (0) to Saturday (6)', function (mixed $weekStartsOn) {
-    $admin = User::factory()->adminRoleUser()->create();
+    $admin = settingsUser();
 
     $this->actingAs($admin)
         ->putJson('/admin/general-settings', [
@@ -119,22 +150,57 @@ test('every page is told the day the week starts on, Monday unless an admin chan
         ->assertInertia(fn (AssertableInertia $page) => $page->where('weekStartsOn', 0));
 });
 
-test('admin can update allowed settings users', function () {
-    $admin = User::factory()->adminRoleUser()->create();
-
-    $generalSettings = $this->app->make(GeneralSettings::class);
-
-    $generalSettings->allowedSettingsUsers = [1];
-    $generalSettings->save();
+test('a settings user can choose the settings users', function () {
+    $admin = settingsUser();
+    $otherAdmin = User::factory()->adminRoleUser()->create();
 
     $this->actingAs($admin)
         ->putJson('/admin/allowed-settings-users', [
-            'allowedSettingsUsers' => [1, 2],
+            'allowedSettingsUsers' => [$admin->getKey(), (string) $otherAdmin->getKey()],
         ])
         ->assertRedirect(route('admin.settings'));
 
-    $generalSettings->refresh();
-    expect($generalSettings->allowedSettingsUsers)->toBe([1, 2]);
+    expect(app(GeneralSettings::class)->refresh()->allowedSettingsUsers)->toBe([$admin->getKey(), $otherAdmin->getKey()]);
+});
+
+test('settings users must be enabled admins', function (Closure $makeUser) {
+    $admin = settingsUser();
+
+    $this->actingAs($admin)
+        ->putJson('/admin/allowed-settings-users', [
+            'allowedSettingsUsers' => [$admin->getKey(), $makeUser()],
+        ])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['allowedSettingsUsers.1']);
+
+    expect(app(GeneralSettings::class)->refresh()->allowedSettingsUsers)->toBe([$admin->getKey()]);
+})->with([
+    'a volunteer' => [fn () => User::factory()->enabled()->create()->getKey()],
+    'a disabled admin' => [fn () => User::factory()->adminRoleUser()->create(['is_enabled' => false])->getKey()],
+    'no such user' => [fn () => 999999],
+    'not an id' => [fn () => 'everyone'],
+]);
+
+test('an admin who is not a settings user cannot make themselves one', function () {
+    $settingsUser = settingsUser();
+    $admin = User::factory()->adminRoleUser()->create();
+
+    $this->actingAs($admin)
+        ->putJson('/admin/allowed-settings-users', ['allowedSettingsUsers' => [$admin->getKey()]])
+        ->assertNotFound();
+
+    expect(app(GeneralSettings::class)->refresh()->allowedSettingsUsers)->toBe([$settingsUser->getKey()]);
+});
+
+test('an admin who is not a settings user cannot change the general settings', function () {
+    settingsUser();
+    $admin = User::factory()->adminRoleUser()->create();
+
+    $this->actingAs($admin)
+        ->putJson('/admin/general-settings', validGeneralSettings())
+        ->assertNotFound();
+
+    expect(app(GeneralSettings::class)->refresh()->siteName)->not->toBe('New Site Name');
 });
 
 test('admin can view general settings', function () {

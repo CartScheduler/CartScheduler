@@ -9,10 +9,6 @@ trait EnsuresAllowedSettingsUser
 {
     protected function ensureAllowedSettingsUser(Request $request): void
     {
-        $settings = app(GeneralSettings::class);
-
-        if (! in_array($request->user()->getKey(), $settings->allowedSettingsUsers, true)) {
-            abort(404);
-        }
+        abort_unless(app(GeneralSettings::class)->isAllowedSettingsUser($request->user()), 404);
     }
 }

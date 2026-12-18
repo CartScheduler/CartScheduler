@@ -2,13 +2,22 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Controllers\Concerns\EnsuresAllowedSettingsUser;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class UpdateGeneralSettingsRequest extends FormRequest
 {
+    use EnsuresAllowedSettingsUser;
+
+    /**
+     * Checked here rather than in the controller, so an admin who is not a settings user is turned away before their
+     * input is validated.
+     */
     public function authorize(): bool
     {
+        $this->ensureAllowedSettingsUser($this);
+
         return true;
     }
 

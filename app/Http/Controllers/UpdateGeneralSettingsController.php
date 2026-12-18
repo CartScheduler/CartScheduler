@@ -4,12 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\UpdateGeneralSettingsRequest;
 use App\Settings\GeneralSettings;
+use Illuminate\Http\RedirectResponse;
 
 class UpdateGeneralSettingsController extends Controller
 {
     public function __construct(private readonly GeneralSettings $settings) {}
 
-    public function __invoke(UpdateGeneralSettingsRequest $request)
+    public function __invoke(UpdateGeneralSettingsRequest $request): RedirectResponse
     {
         $this->settings->siteName = $request->input('siteName');
         $this->settings->systemShiftStartHour = $request->input('systemShiftStartHour');
