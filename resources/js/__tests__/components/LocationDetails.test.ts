@@ -1,8 +1,42 @@
 import { render } from "@testing-library/vue";
 import { describe, expect, it } from "vitest";
+import { compileStyle } from "vue/compiler-sfc";
 import LocationDetails from "@/Pages/Components/Dashboard/LocationDetails.vue";
+import locationDetailsSource from "@/Pages/Components/Dashboard/LocationDetails.vue?raw";
 import type { Location, Shift } from "@/Composables/useLocationFilter";
 import type { AuthUser } from "@/types/laravel-request-helpers";
+
+/**
+ * Scope id Vue would stamp on the component. v-html never receives it, so a
+ * selector only matches the description when the attribute sits on `.description`.
+ */
+const scopeId = "data-v-test";
+
+const styleBlockPattern = /<style[^>]*>([\s\S]*?)<\/style>/;
+const scopedParagraphPattern = /(?:^|[\s,])p\[data-v-test]/;
+const scopedHeadingPattern = /h3\[data-v-test]/;
+
+const descriptionSelectors = () => {
+  const style = locationDetailsSource.match(styleBlockPattern)?.[1] ?? "";
+  const { code, errors } = compileStyle({
+    source: style,
+    filename: "LocationDetails.vue",
+    id: scopeId,
+    scoped: true,
+  });
+
+  expect(errors).toEqual([]);
+
+  return Array.from(code.matchAll(/([^{}]+)\{/g), (match) => (match[1] ?? "").trim());
+};
+
+const selectorsMatching = (selectors: string[], element: Element | null) => selectors.filter((selector) => {
+  try {
+    return element?.matches(selector) ?? false;
+  } catch {
+    return false;
+  }
+});
 
 const shift = {
   id: 5,
@@ -41,6 +75,30 @@ const renderDetails = (description: string) => render(LocationDetails, {
 });
 
 describe("LocationDetails", () => {
+  it("spaces headings and paragraphs injected as HTML", () => {
+    const { container } = renderDetails("<h3>Parking</h3><p>Use the north lot.</p><p>The gate code is on the board.</p><ul><li><p>Keys</p></li></ul>");
+
+    const description = container.querySelector(".description") as HTMLElement;
+    description.setAttribute(scopeId, "");
+
+    const selectors = descriptionSelectors();
+    const heading = description.querySelector("h3");
+    const paragraph = description.querySelector(":scope > p");
+    const list = description.querySelector("ul");
+
+    expect(heading?.textContent).toBe("Parking");
+    expect(description.querySelectorAll(":scope > p")).toHaveLength(2);
+
+    // `.description p[data-v-…]` never matches v-html, so the gap rules have to
+    // be descendants of the description itself.
+    expect(selectors.some((selector) => scopedParagraphPattern.test(selector))).toBe(false);
+    expect(selectors.some((selector) => scopedHeadingPattern.test(selector))).toBe(false);
+    expect(selectorsMatching(selectors, heading).some((selector) => selector.includes("h3"))).toBe(true);
+    expect(selectorsMatching(selectors, paragraph).length).toBeGreaterThan(0);
+    expect(selectorsMatching(selectors, list).length).toBeGreaterThan(0);
+    expect(heading?.matches(`.description[${scopeId}] > :first-child`)).toBe(true);
+  });
+
   it("renders the description as markup, not as text", () => {
     const { container } = renderDetails("<p>North entry, near the <strong>fountain</strong></p>");
 

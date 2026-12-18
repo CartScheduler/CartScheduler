@@ -2,12 +2,13 @@
 
 namespace App\Http\Middleware;
 
-use App\Actions\HasNewVersionAvailable;
+use App\Actions\GetHolidayAssignmentIssues;
 use App\Actions\UserNeedsToUpdateAvailability;
 use App\Models\User;
 use App\Settings\GeneralSettings;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -16,25 +17,21 @@ class HandleInertiaRequests extends Middleware
      * The root template that's loaded on the first page visit.
      *
      * @see https://inertiajs.com/server-side-setup#root-template
+     *
      * @var string
      */
     protected $rootView = 'app';
 
     public function __construct(
         private readonly GeneralSettings $settings,
-        private readonly HasNewVersionAvailable $hasNewVersionAvailable,
         private readonly UserNeedsToUpdateAvailability $getNeedsToUpdateAvailability,
-    ) {
-    }
+        private readonly GetHolidayAssignmentIssues $getHolidayAssignmentIssues,
+    ) {}
 
     /**
      * Determines the current asset version.
      *
      * @see https://inertiajs.com/asset-versioning
-     *
-     * @param  \Illuminate\Http\Request  $request
-     *
-     * @return string|null
      */
     public function version(Request $request): ?string
     {
@@ -45,10 +42,6 @@ class HandleInertiaRequests extends Middleware
      * Defines the props that are shared by default.
      *
      * @see https://inertiajs.com/shared-data
-     *
-     * @param  \Illuminate\Http\Request  $request
-     *
-     * @return array
      */
     public function share(Request $request): array
     {
@@ -58,28 +51,26 @@ class HandleInertiaRequests extends Middleware
         }
 
         /** @var User $user */
-        $user   = $request->user();
+        $user = $request->user();
         $custom = [
-            'pagePermissions'   => $this->getPageAccessPermissions($user),
+            'pagePermissions' => $this->getPageAccessPermissions($user),
             'shiftAvailability' => [
-                'timezone'             => config('app.timezone'),
-                'duration'             => (int) config('cart-scheduler.shift_reservation_duration'),
-                'period'               => config('cart-scheduler.shift_reservation_duration_period'),
-                'releasedDaily'        => config('cart-scheduler.do_release_shifts_daily'),
-                'weekDayRelease'       => (int) config('cart-scheduler.release_weekly_shifts_on_day'),
+                'timezone' => config('app.timezone'),
+                'duration' => (int) config('cart-scheduler.shift_reservation_duration'),
+                'period' => config('cart-scheduler.shift_reservation_duration_period'),
+                'releasedDaily' => config('cart-scheduler.do_release_shifts_daily'),
+                'weekDayRelease' => (int) config('cart-scheduler.release_weekly_shifts_on_day'),
                 'systemShiftStartHour' => $this->settings->systemShiftStartHour,
-                'systemShiftEndHour'   => $this->settings->systemShiftEndHour,
+                'systemShiftEndHour' => $this->settings->systemShiftEndHour,
             ],
         ];
 
-        $hasUpdate = $this->getHasSoftwareUpdate($user);
-        if ($hasUpdate !== null) {
-            $custom['hasUpdate'] = $hasUpdate;
-        }
-
         if ($this->settings->enableUserAvailability) {
-            $custom['enableUserAvailability']    = true;
+            $custom['enableUserAvailability'] = true;
             $custom['needsToUpdateAvailability'] = $this->getNeedsToUpdateAvailability->execute($user);
+            if (Gate::check('admin')) {
+                $custom['assignmentIssueCount'] = Inertia::defer(fn (): int => $this->getHolidayAssignmentIssues->count(), 'assignment-issues');
+            }
         }
 
         if ($this->settings->enableUserLocationChoices) {
@@ -100,7 +91,7 @@ class HandleInertiaRequests extends Middleware
     protected function getPageAccessPermissions(?User $user): array
     {
         $permissions = [];
-        if (!$user) {
+        if (! $user) {
             return $permissions;
         }
 
@@ -112,19 +103,5 @@ class HandleInertiaRequests extends Middleware
         }
 
         return $permissions;
-    }
-
-    protected function getHasSoftwareUpdate(?User $user): ?bool
-    {
-        if ($user === null) {
-            return null;
-        }
-        if (!Gate::check('admin')) {
-            return null;
-        }
-        if (!in_array($user->id, $this->settings->allowedSettingsUsers, true)) {
-            return null;
-        }
-        return $this->hasNewVersionAvailable->execute();
     }
 }

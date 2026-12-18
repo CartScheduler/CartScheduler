@@ -41,6 +41,8 @@ export type AssignVolunteerPayload = {
   volunteerName: string;
   location: Location;
   shift: Shift;
+  /** The volunteer has a Holiday on the shift date, so the admin is asked to confirm. */
+  isOnHoliday?: boolean;
 };
 
 type DeepKeys<T> = T extends object

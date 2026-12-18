@@ -191,3 +191,52 @@ test('admin sends invalid date to get shifts', function () {
         ->assertJsonCount(0, 'freeShifts')
         ->assertJsonCount(0, 'locations');
 });
+
+test('opening the dashboard on a date redirects to the plain dashboard URL with the date flashed', function () {
+    $admin = User::factory()->adminRoleUser()->create(['is_enabled' => true]);
+
+    $this->actingAs($admin)
+        ->get('/admin?date=2023-01-10')
+        ->assertRedirect(route('admin.dashboard'))
+        ->assertSessionHas('admin_dashboard_open_on_date', '2023-01-10');
+
+    $this->get('/admin')
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('Admin/Dashboard')
+            ->where('openOnDate', '2023-01-10'));
+});
+
+test('the requested date applies to one page load only, so a refresh opens on today', function () {
+    $admin = User::factory()->adminRoleUser()->create(['is_enabled' => true]);
+
+    $this->actingAs($admin)->get('/admin?date=2023-01-10');
+    $this->get('/admin');
+
+    $this->get('/admin')
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('openOnDate', null));
+});
+
+test('a date that is not a real YYYY-MM-DD day is dropped from the URL and ignored', function (string $date) {
+    $admin = User::factory()->adminRoleUser()->create(['is_enabled' => true]);
+
+    $this->actingAs($admin)
+        ->get('/admin?date='.urlencode($date))
+        ->assertRedirect(route('admin.dashboard'))
+        ->assertSessionMissing('admin_dashboard_open_on_date');
+})->with(['not-a-date', '2023-02-30', '10/01/2023', '2023-1-10', '']);
+
+test('other query parameters are kept when the date is removed', function () {
+    $admin = User::factory()->adminRoleUser()->create(['is_enabled' => true]);
+
+    $this->actingAs($admin)
+        ->get('/admin?date=2023-01-10&tab=shifts')
+        ->assertRedirect(route('admin.dashboard', ['tab' => 'shifts']));
+});
+
+test('non admins cannot use the date to reach the dashboard', function () {
+    $user = User::factory()->enabled()->create();
+
+    $this->actingAs($user)
+        ->get('/admin?date=2023-01-10')
+        ->assertForbidden();
+});

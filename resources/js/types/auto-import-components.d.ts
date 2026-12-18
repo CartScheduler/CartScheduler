@@ -32,6 +32,7 @@ declare module 'vue' {
     EasyDataTable: typeof import('./../Components/EasyDataTable.vue')['default']
     EmptySlot: typeof import('./../Components/Icons/EmptySlot.vue')['default']
     FadeTransition: typeof import('./../Components/Transitions/FadeTransition.vue')['default']
+    FailedBadge: typeof import('./../Components/FailedBadge.vue')['default']
     FileUpload: typeof import('./../Components/Form/FileUpload.vue')['default']
     Filter: typeof import('./../Components/Icons/Filter.vue')['default']
     HeadingButton: typeof import('./../Components/EditorToolbar/HeadingButton.vue')['default']
@@ -77,6 +78,7 @@ declare module 'vue' {
     TextEditor: typeof import('./../Components/TextEditor.vue')['default']
     User: typeof import('./../Components/Icons/User.vue')['default']
     UserTableOptionalFields: typeof import('./../Components/UserTableOptionalFields.vue')['default']
+    WarningBadge: typeof import('./../Components/WarningBadge.vue')['default']
   }
   export interface GlobalDirectives {
     Tooltip: typeof import('primevue/tooltip')['default']

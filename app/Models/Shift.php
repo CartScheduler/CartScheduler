@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\AssignmentSource;
 use Database\Factories\ShiftFactory;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -9,9 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
-use InvalidArgumentException;
 use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Traits\LogsActivity;
 
@@ -43,16 +42,16 @@ class Shift extends Model
     protected function casts(): array
     {
         return [
-            'day_monday'     => 'boolean',
-            'day_tuesday'    => 'boolean',
-            'day_wednesday'  => 'boolean',
-            'day_thursday'   => 'boolean',
-            'day_friday'     => 'boolean',
-            'day_saturday'   => 'boolean',
-            'day_sunday'     => 'boolean',
-            'is_enabled'     => 'boolean',
+            'day_monday' => 'boolean',
+            'day_tuesday' => 'boolean',
+            'day_wednesday' => 'boolean',
+            'day_thursday' => 'boolean',
+            'day_friday' => 'boolean',
+            'day_saturday' => 'boolean',
+            'day_sunday' => 'boolean',
+            'is_enabled' => 'boolean',
             'available_from' => 'datetime',
-            'available_to'   => 'datetime',
+            'available_to' => 'datetime',
         ];
     }
 
@@ -60,8 +59,8 @@ class Shift extends Model
     protected function availableFrom(): Attribute
     {
         return Attribute::make(
-            get: static fn(?string $value) => $value ? Carbon::parse($value)->format('Y-m-d') : null,
-            set: static fn(?string $value) => $value ? Carbon::parse($value)->startOfDay() : null,
+            get: static fn (?string $value) => $value ? Carbon::parse($value)->format('Y-m-d') : null,
+            set: static fn (?string $value) => $value ? Carbon::parse($value)->startOfDay() : null,
         );
     }
 
@@ -69,8 +68,8 @@ class Shift extends Model
     protected function availableTo(): Attribute
     {
         return Attribute::make(
-            get: static fn(?string $value) => $value ? Carbon::parse($value)->format('Y-m-d') : null,
-            set: static fn(?string $value) => $value ? Carbon::parse($value)->endOfDay() : null,
+            get: static fn (?string $value) => $value ? Carbon::parse($value)->format('Y-m-d') : null,
+            set: static fn (?string $value) => $value ? Carbon::parse($value)->endOfDay() : null,
         );
     }
 
@@ -78,7 +77,7 @@ class Shift extends Model
     protected function startHour(): Attribute
     {
         return Attribute::make(
-            get: static fn(?string $value, array $attributes) => Str::of($attributes['start_time'])->before(':')->toInteger(),
+            get: static fn (?string $value, array $attributes) => Str::of($attributes['start_time'])->before(':')->toInteger(),
         );
     }
 
@@ -86,7 +85,7 @@ class Shift extends Model
     protected function endHour(): Attribute
     {
         return Attribute::make(
-            get: static fn(?string $value, array $attributes) => Str::of($attributes['end_time'])->before(':')->toInteger(),
+            get: static fn (?string $value, array $attributes) => Str::of($attributes['end_time'])->before(':')->toInteger(),
         );
     }
 
@@ -106,22 +105,15 @@ class Shift extends Model
     }
 
     /**
-     * @param \Illuminate\Support\Collection<int, \App\Models\User|int> $users
-     * @param \Illuminate\Support\Carbon|string $date
-     * @return \Illuminate\Support\Collection
+     * Provenance is required: NULL is reserved for assignments made before it was recorded.
      */
-    public function attachUsersOnDate(Collection $users, Carbon|string $date): Collection
+    public function attachUserOnDate(User|int $user, Carbon|string $date, User $assignedBy, AssignmentSource $source): void
     {
-        $isValid = $users->where(fn($user) => is_numeric($user->id) || $user instanceof User)->count();
-        if ($isValid > 0 && $isValid !== $users->count()) {
-            throw new InvalidArgumentException('The collection must contain only numeric IDs or persisted User instances');
-        }
-        return $users->each(fn($user) => $this->users()->attach($user, ['shift_date' => $date]));
-    }
-
-    public function attachUserOnDate(User|int $user, Carbon|string $date): void
-    {
-        $this->users()->attach($user, ['shift_date' => $date]);
+        $this->users()->attach($user, [
+            'shift_date' => $date,
+            'assigned_by' => $assignedBy->getKey(),
+            'assignment_source' => $source->value,
+        ]);
     }
 
     public function detachUserOnDate(User|int $user, Carbon|string $date): int

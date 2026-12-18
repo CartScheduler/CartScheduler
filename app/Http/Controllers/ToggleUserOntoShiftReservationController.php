@@ -4,22 +4,22 @@ namespace App\Http\Controllers;
 
 use App\Actions\ErrorApiResource;
 use App\Actions\ToggleUserOntoShift;
+use App\Enums\AssignmentSource;
 use App\Enums\ToggleReservationStatus;
 use App\Http\Controllers\ValidationRules\ToggleShiftReservationControllerRules;
 use App\Models\User;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
 
 class ToggleUserOntoShiftReservationController extends Controller
 {
     public function __construct(
         private readonly ToggleShiftReservationControllerRules $toggleShiftReservationControllerRules,
-        private readonly ToggleUserOntoShift                   $toggleUserOntoShift,
-    )
-    {
-    }
+        private readonly ToggleUserOntoShift $toggleUserOntoShift,
+    ) {}
 
     /**
-     * @throws \Illuminate\Database\Eloquent\ModelNotFoundException
+     * @throws ModelNotFoundException
      */
     public function __invoke(Request $request)
     {
@@ -30,8 +30,8 @@ class ToggleUserOntoShiftReservationController extends Controller
 
         $rules = $this->toggleShiftReservationControllerRules->execute($user, $request->all(), true);
 
-        $data   = $request->validate($rules);
-        $status = $this->toggleUserOntoShift->execute($user, $data);
+        $data = $request->validate($rules);
+        $status = $this->toggleUserOntoShift->execute($user, $data, $request->user(), AssignmentSource::Admin);
 
         return match ($status) {
             ToggleReservationStatus::RESERVATION_MADE => response('Reservation made', 200),

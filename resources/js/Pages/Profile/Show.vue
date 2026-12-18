@@ -3,6 +3,7 @@ import { breakpointsTailwind, useBreakpoints } from "@vueuse/core";
 import { provide, ref, watch } from "vue";
 import DeleteUserForm from "@/Pages/Profile/Partials/DeleteUserForm.vue";
 import LogoutOtherBrowserSessionsForm from "@/Pages/Profile/Partials/LogoutOtherBrowserSessionsForm.vue";
+import NotificationEmailsForm from "@/Pages/Profile/Partials/NotificationEmailsForm.vue";
 import TwoFactorAuthenticationForm from "@/Pages/Profile/Partials/TwoFactorAuthenticationForm.vue";
 import UpdatePasswordForm from "@/Pages/Profile/Partials/UpdatePasswordForm.vue";
 import UpdateProfileInformationForm from "@/Pages/Profile/Partials/UpdateProfileInformationForm.vue";
@@ -13,6 +14,8 @@ import type { InertiaSession } from "@/Pages/Profile/Partials/LogoutOtherBrowser
 defineProps<{
   confirmsTwoFactorAuthentication: boolean;
   sessions: InertiaSession[];
+  /** Added in JetstreamServiceProvider. */
+  receivesNotificationEmails: boolean;
 }>();
 
 /**
@@ -41,9 +44,12 @@ watch(isNotMobile, () => {
 
 <template>
   <PageHeader title="Profile">
-    <h2 class="text-xl leading-tight font-semibold text-gray-800 dark:text-gray-200">
-      Profile
-    </h2>
+    <div class="flex justify-between">
+      <h2 class="text-xl leading-tight font-semibold text-gray-800 dark:text-gray-200">
+        Profile
+      </h2>
+      <BackButton class="mx-3" :href="route('dashboard')" />
+    </div>
   </PageHeader>
   <div class="mx-auto max-w-7xl py-10 sm:px-6 lg:px-8">
     <!--
@@ -74,6 +80,17 @@ watch(isNotMobile, () => {
         </template>
 
         <UpdatePasswordForm />
+      </AccordionPanel>
+
+      <!-- Pairs with two-factor when that is shown; otherwise it takes the row to itself. -->
+      <AccordionPanel unique-id="notification-emails"
+                      :class="{ 'md:col-span-2': !$page.props.jetstream.canManageTwoFactorAuthentication }"
+                      description="Choose whether we email you about your shifts.">
+        <template #title>
+          <div class="flex items-center p-2 text-base font-bold">Email Notifications</div>
+        </template>
+
+        <NotificationEmailsForm :receives-notification-emails="receivesNotificationEmails" />
       </AccordionPanel>
 
       <AccordionPanel v-if="$page.props.jetstream.canManageTwoFactorAuthentication"

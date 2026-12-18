@@ -26,9 +26,10 @@ export type InertiaProps = {
     systemShiftStartHour: number;
     systemShiftEndHour: number;
   };
-  hasUpdate?: boolean;
   enableUserAvailability?: boolean;
   needsToUpdateAvailability?: boolean;
+  /** Admins only, and only while user availability is enabled. */
+  assignmentIssueCount?: number;
   enableUserLocationChoices?: boolean;
   shiftRemoveConfirmMessage?: string;
   isUnrestricted?: true;

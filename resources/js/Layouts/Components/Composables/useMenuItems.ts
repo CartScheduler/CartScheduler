@@ -1,6 +1,6 @@
 import { router, usePage } from "@inertiajs/vue3";
 import { breakpointsTailwind, useBreakpoints } from "@vueuse/core";
-import { computed, onBeforeMount } from "vue";
+import { computed } from "vue";
 import type { MenuItem } from "@/Layouts/Components/Composables/useNavEvents";
 
 export default () => {
@@ -15,13 +15,8 @@ export default () => {
   const breakpoints = useBreakpoints(breakpointsTailwind);
   const isNotMobile = breakpoints.greaterOrEqual("sm");
 
-  const hasAdminMenu = computed(() => page.props.pagePermissions.canAdmin);
-  const hasUpdate = computed(() => page.props.hasUpdate as boolean); // For update indicators
-  let permissions: Permissions;
-
-  onBeforeMount(() => {
-    permissions = page.props.pagePermissions as Permissions;
-  });
+  const permissions = computed(() => page.props.pagePermissions as Permissions);
+  const hasAdminMenu = computed(() => permissions.value?.canAdmin);
 
   const logout = () => {
     router.post(route("logout"));
@@ -35,7 +30,7 @@ export default () => {
       href: route("dashboard"),
     }];
 
-    if (!permissions?.canAdmin) return items;
+    if (!permissions.value?.canAdmin) return items;
 
     const adminSubmenu: MenuItem[] = [
       {
@@ -44,6 +39,15 @@ export default () => {
         routeName: "admin.dashboard",
         href: route("admin.dashboard"),
       },
+      ...(page.props.enableUserAvailability
+        ? [{
+          label: "Assignment issues",
+          icon: "iconify mdi--account-alert-outline",
+          routeName: "admin.assignment-issues",
+          href: route("admin.assignment-issues"),
+          badge: page.props.assignmentIssueCount ?? 0,
+        }]
+        : []),
       {
         label: "Users",
         icon: "iconify mdi--user-group-outline",
@@ -69,19 +73,35 @@ export default () => {
         href: route("admin.exports"),
       },
     ];
-    if (permissions.canEditSettings) {
+    if (permissions.value?.canEditSettings) {
+      adminSubmenu.push({
+        label: "Emails",
+        icon: "iconify mdi--email-outline",
+        routeName: "admin.emails.index",
+        href: route("admin.emails.index"),
+      });
+      adminSubmenu.push({
+        label: "Notifications",
+        icon: "iconify mdi--email-fast-outline",
+        routeName: "admin.notifications.index",
+        href: route("admin.notifications.index"),
+      });
+      adminSubmenu.push({
+        label: "Queue",
+        icon: "iconify mdi--tray-full",
+        routeName: "admin.queue.index",
+        href: route("admin.queue.index"),
+      });
       adminSubmenu.push({
         label: "Settings",
         icon: "iconify mdi--settings-outline",
         routeName: "admin.settings",
         href: route("admin.settings"),
-        hasUpdate: hasUpdate.value,
       });
     }
     items.push({
       label: "Administration",
       icon: "iconify mdi--administrator",
-      hasUpdate: hasUpdate.value,
       isDropdown: true,
       submenu: adminSubmenu,
     });
