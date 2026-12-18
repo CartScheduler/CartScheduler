@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\AssignmentSource;
 use App\Enums\NotificationStatus;
 use App\Enums\NotificationType;
 use App\Mail\UserAccountCreated;
@@ -128,8 +129,8 @@ test('old rows are pruned unless they protect a future shift from a repeat email
 
     $user = User::factory()->userRoleUser()->create();
     $shift = Shift::factory()->everyDay9am()->for(Location::factory())->create();
-    $user->attachShiftOnDate($shift, now()->addDays(10)->toDateString());
-    $user->attachShiftOnDate($shift, now()->subDays(100)->toDateString());
+    $user->attachShiftOnDate($shift, now()->addDays(10)->toDateString(), $user, AssignmentSource::SelfBooked);
+    $user->attachShiftOnDate($shift, now()->subDays(100)->toDateString(), $user, AssignmentSource::SelfBooked);
     [$past, $future] = ShiftUser::query()->where('user_id', $user->id)->orderBy('shift_date')->get();
     $oldForFutureShift->shiftUsers()->attach($future);
     $oldForPastShift->shiftUsers()->attach($past);

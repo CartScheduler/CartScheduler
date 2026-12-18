@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\AssignmentSource;
 use App\Models\Location;
 use App\Models\Shift;
 use App\Models\User;
@@ -77,22 +78,22 @@ test('user availability report contains correct data', function () {
     // Assign shifts to users across different dates
     // Past shifts (2 weeks ago)
     $pastDate = Carbon::now()->subWeeks(2)->toDateString();
-    $user1->attachShiftOnDate($shiftWeekday, $pastDate);
-    $user2->attachShiftOnDate($shiftWeekend, Carbon::parse($pastDate)->endOfWeek()->toDateString());
-    $user3->attachShiftOnDate($shiftEvening, $pastDate);
+    $user1->attachShiftOnDate($shiftWeekday, $pastDate, $user1, AssignmentSource::SelfBooked);
+    $user2->attachShiftOnDate($shiftWeekend, Carbon::parse($pastDate)->endOfWeek()->toDateString(), $user2, AssignmentSource::SelfBooked);
+    $user3->attachShiftOnDate($shiftEvening, $pastDate, $user3, AssignmentSource::SelfBooked);
 
     // Current shifts (this week)
     $today = Carbon::today()->toDateString();
-    $user1->attachShiftOnDate($shiftWeekday, $today);
-    $user2->attachShiftOnDate($shiftWeekend, Carbon::parse($today)->endOfWeek()->toDateString());
-    $user3->attachShiftOnDate($shiftEvening, $today);
+    $user1->attachShiftOnDate($shiftWeekday, $today, $user1, AssignmentSource::SelfBooked);
+    $user2->attachShiftOnDate($shiftWeekend, Carbon::parse($today)->endOfWeek()->toDateString(), $user2, AssignmentSource::SelfBooked);
+    $user3->attachShiftOnDate($shiftEvening, $today, $user3, AssignmentSource::SelfBooked);
 
     // Future shifts (2 weeks ahead)
     $futureDate = Carbon::now()->addWeeks(2)->toDateString();
-    $user1->attachShiftOnDate($shiftWeekday, $futureDate);
-    $user1->attachShiftOnDate($shiftWeekday, Carbon::parse($futureDate)->addDays(1)->toDateString());
-    $user2->attachShiftOnDate($shiftWeekend, Carbon::parse($futureDate)->endOfWeek()->toDateString());
-    $user3->attachShiftOnDate($shiftEvening, $futureDate);
+    $user1->attachShiftOnDate($shiftWeekday, $futureDate, $user1, AssignmentSource::SelfBooked);
+    $user1->attachShiftOnDate($shiftWeekday, Carbon::parse($futureDate)->addDays(1)->toDateString(), $user1, AssignmentSource::SelfBooked);
+    $user2->attachShiftOnDate($shiftWeekend, Carbon::parse($futureDate)->endOfWeek()->toDateString(), $user2, AssignmentSource::SelfBooked);
+    $user3->attachShiftOnDate($shiftEvening, $futureDate, $user3, AssignmentSource::SelfBooked);
 
     // User 1 has a total of 4 shifts, User 2 has 3 shifts, and User 3 has 3 shifts
     // Test 1: No date parameters (default dates)

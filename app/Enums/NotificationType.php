@@ -3,8 +3,10 @@
 namespace App\Enums;
 
 use App\Mail\ShiftAssignmentsReleased;
+use App\Mail\ShiftReminder;
 use App\Mail\UserAccountCreated;
 use App\Notifications\ShiftAssignmentsReleasedNotification;
+use App\Notifications\ShiftReminderNotification;
 use App\Notifications\UserAccountCreatedNotification;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
@@ -14,6 +16,7 @@ use Laravel\Jetstream\Mail\TeamInvitation;
 enum NotificationType: string
 {
     case ShiftAssignmentsReleased = 'shift-assignments-released';
+    case ShiftReminder = 'shift-reminder';
     case UserAccountCreated = 'user-account-created';
     case PasswordReset = 'password-reset';
     case VerifyEmail = 'verify-email';
@@ -23,6 +26,7 @@ enum NotificationType: string
     {
         return match ($this) {
             self::ShiftAssignmentsReleased => 'Shift Assignments Released',
+            self::ShiftReminder => 'Shift Reminder',
             self::UserAccountCreated => 'User Account Created',
             self::PasswordReset => 'Password Reset',
             self::VerifyEmail => 'Verify Email Address',
@@ -40,6 +44,7 @@ enum NotificationType: string
 
         $type = match ($class) {
             ShiftAssignmentsReleasedNotification::class, ShiftAssignmentsReleased::class => self::ShiftAssignmentsReleased,
+            ShiftReminderNotification::class, ShiftReminder::class => self::ShiftReminder,
             UserAccountCreatedNotification::class, UserAccountCreated::class => self::UserAccountCreated,
             ResetPassword::class => self::PasswordReset,
             VerifyEmail::class => self::VerifyEmail,

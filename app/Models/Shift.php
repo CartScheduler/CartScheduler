@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\AssignmentSource;
 use Database\Factories\ShiftFactory;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -9,9 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
-use InvalidArgumentException;
 use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Traits\LogsActivity;
 
@@ -106,21 +105,15 @@ class Shift extends Model
     }
 
     /**
-     * @param  Collection<int, User|int>  $users
+     * Provenance is required: NULL is reserved for assignments made before it was recorded.
      */
-    public function attachUsersOnDate(Collection $users, Carbon|string $date): Collection
+    public function attachUserOnDate(User|int $user, Carbon|string $date, User $assignedBy, AssignmentSource $source): void
     {
-        $isValid = $users->where(fn ($user) => is_numeric($user->id) || $user instanceof User)->count();
-        if ($isValid > 0 && $isValid !== $users->count()) {
-            throw new InvalidArgumentException('The collection must contain only numeric IDs or persisted User instances');
-        }
-
-        return $users->each(fn ($user) => $this->users()->attach($user, ['shift_date' => $date]));
-    }
-
-    public function attachUserOnDate(User|int $user, Carbon|string $date): void
-    {
-        $this->users()->attach($user, ['shift_date' => $date]);
+        $this->users()->attach($user, [
+            'shift_date' => $date,
+            'assigned_by' => $assignedBy->getKey(),
+            'assignment_source' => $source->value,
+        ]);
     }
 
     public function detachUserOnDate(User|int $user, Carbon|string $date): int

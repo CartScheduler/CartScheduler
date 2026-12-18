@@ -1,7 +1,7 @@
 {{--@formatter:off--}}
 @component('mail::message')
 
-Dear {{ $user->name }},
+Dear {{ \App\Mail\MarkdownText::escape($user->name) }},
 
 This email is for informational purposes only—no reply is necessary or expected.
 
@@ -46,5 +46,11 @@ SMPW Admin Team
 [www.smpwmelbourne.org](https://www.smpwmelbourne.org)  
 “Wisdom cries aloud in the street… at the entrance of the city gates she speaks.”  
 — Proverbs 1:20–21
+
+@isset($notificationEmailsUrl)
+@slot('subcopy')
+Don't want emails about your shifts? [Change your email settings]({{ $notificationEmailsUrl }}) on your profile.
+@endslot
+@endisset
 
 @endcomponent

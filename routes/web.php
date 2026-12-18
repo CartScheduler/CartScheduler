@@ -31,6 +31,7 @@ use App\Http\Controllers\ResendWelcomeEmailController;
 use App\Http\Controllers\RetryFailedJobsController;
 use App\Http\Controllers\SaveShiftReportController;
 use App\Http\Controllers\SetUserPasswordController;
+use App\Http\Controllers\ShowAssignmentIssuesController;
 use App\Http\Controllers\ShowExportsController;
 use App\Http\Controllers\ShowGeneralSettingsController;
 use App\Http\Controllers\ShowNotificationLogsController;
@@ -40,6 +41,8 @@ use App\Http\Controllers\ToggleShiftReservationController;
 use App\Http\Controllers\ToggleUserOntoShiftReservationController;
 use App\Http\Controllers\UpdateAllowedSettingsUsersController;
 use App\Http\Controllers\UpdateGeneralSettingsController;
+use App\Http\Controllers\UpdateNotificationEmailsController;
+use App\Http\Controllers\UpdateShiftReminderSettingsController;
 use App\Http\Controllers\UpdateUserLocationsChoicesController;
 use App\Http\Controllers\UpdateUserRegularAvailabilityController;
 use App\Http\Controllers\UpdateUserSpouseController;
@@ -100,6 +103,7 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified',
     Route::get('/user/availability', ShowUserAvailabilityController::class)->name('user.availability');
     Route::put('/user/availability', UpdateUserRegularAvailabilityController::class)->name('update.user.availability');
     Route::put('/user/vacations', UpdateUserVacationsController::class)->name('update.user.vacations');
+    Route::put('/user/notification-emails', UpdateNotificationEmailsController::class)->name('update.user.notification-emails');
 
     Route::get('/user/available-locations', GetUserLocationChoicesController::class)->name('user.location-choices');
     Route::put(
@@ -111,6 +115,7 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified',
         ->middleware('is-admin')
         ->group(static function () {
             Route::get('/', AdminDashboardController::class)->name('admin.dashboard');
+            Route::get('/assignment-issues', ShowAssignmentIssuesController::class)->name('admin.assignment-issues');
 
             Route::get('/users/import', [UsersImportController::class, 'show'])->name('admin.users.import.show');
             Route::post('/users/import', [UsersImportController::class, 'import'])->name('admin.users.import.import');
@@ -187,6 +192,8 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified',
                 ->name('admin.queue.failed.destroy');
 
             Route::post('/emails/preview', PreviewEmailTemplateController::class)->name('admin.emails.preview');
+            Route::put('/emails/shift-reminder-settings', UpdateShiftReminderSettingsController::class)
+                ->name('admin.emails.shift-reminder-settings.update');
 
             Route::resource('/emails', EmailTemplatesController::class)->parameters([
                 'emails' => 'emailTemplate',

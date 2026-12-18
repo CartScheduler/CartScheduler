@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\AssignmentSource;
 use App\Enums\DBPeriod;
 use App\Enums\NotificationStatus;
 use App\Enums\NotificationType;
@@ -9,6 +10,7 @@ use App\Models\Shift;
 use App\Models\ShiftUser;
 use App\Models\User;
 use App\Notifications\ShiftAssignmentsReleasedNotification;
+use App\Notifications\ShiftReminderNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Queue\Middleware\RateLimited;
 use Illuminate\Support\Collection;
@@ -108,13 +110,52 @@ test('the email is skipped when its assignments were removed while queued', func
         ->toBe(NotificationStatus::Skipped);
 });
 
+test('the email is skipped when the volunteer turned off notification emails while it was queued', function () {
+    [$user, $shiftUser] = releasedMailAssignmentFixture();
+    Config::set('queue.default', 'database');
+
+    $user->notify(releasedShiftsNotification([$shiftUser->id]));
+    $user->update(['receives_notification_emails' => false]);
+
+    $this->artisan('queue:work', ['--once' => true, '--sleep' => 0])->assertSuccessful();
+
+    $log = NotificationLog::query()->where('type', NotificationType::ShiftAssignmentsReleased->value)->sole();
+    expect(releasedEmails())->toBeEmpty()
+        ->and($log->status)->toBe(NotificationStatus::Skipped)
+        ->and($log->error)->toBe('They have turned off notification emails.');
+});
+
+test('a queued shift reminder is skipped when the volunteer turned off notification emails', function () {
+    [$user, $shiftUser] = releasedMailAssignmentFixture();
+    Config::set('queue.default', 'database');
+
+    $user->notify(new ShiftReminderNotification([$shiftUser->id], ['date' => 'Tuesday, 14 February 2023']));
+    $user->update(['receives_notification_emails' => false]);
+
+    $this->artisan('queue:work', ['--once' => true, '--sleep' => 0])->assertSuccessful();
+
+    $log = NotificationLog::query()->where('type', NotificationType::ShiftReminder->value)->sole();
+    expect($log->status)->toBe(NotificationStatus::Skipped)
+        ->and($log->error)->toBe('They have turned off notification emails.');
+});
+
+test('the email ends with a link to the notification email setting', function () {
+    [$user, $shiftUser] = releasedMailAssignmentFixture();
+
+    $user->notify(releasedShiftsNotification([$shiftUser->id]));
+
+    expect(releasedEmails()->sole()->getHtmlBody())
+        ->toContain('Change your email settings')
+        ->toContain(route('profile.show'));
+});
+
 test('the queued job stores ids and dates but no names or phone numbers', function () {
     [$user, $shiftUser] = releasedMailAssignmentFixture();
     $partner = User::factory()->userRoleUser()->enabled()->create([
         'name' => 'Pat Partner',
         'mobile_phone' => '0499888777',
     ]);
-    $partner->attachShiftOnDate($shiftUser->shift, '2023-02-14');
+    $partner->attachShiftOnDate($shiftUser->shift, '2023-02-14', $partner, AssignmentSource::SelfBooked);
     Config::set('queue.default', 'database');
 
     $user->notify(releasedShiftsNotification([$shiftUser->id]));
@@ -133,7 +174,7 @@ test('the email lists other volunteers as they are when it is sent', function ()
     $user->notify(releasedShiftsNotification([$shiftUser->id]));
 
     $partner = User::factory()->userRoleUser()->enabled()->create(['name' => 'Late Joiner']);
-    $partner->attachShiftOnDate($shiftUser->shift, '2023-02-14');
+    $partner->attachShiftOnDate($shiftUser->shift, '2023-02-14', $partner, AssignmentSource::SelfBooked);
 
     $this->artisan('queue:work', ['--once' => true, '--sleep' => 0])->assertSuccessful();
 
@@ -158,7 +199,7 @@ function releasedMailAssignmentFixture(): array
     $user = User::factory()->userRoleUser()->enabled()->create();
     $location = Location::factory()->create();
     $shift = Shift::factory()->everyDay9am()->for($location)->create();
-    $user->attachShiftOnDate($shift, '2023-02-14');
+    $user->attachShiftOnDate($shift, '2023-02-14', $user, AssignmentSource::SelfBooked);
 
     $shiftUser = ShiftUser::query()->where('user_id', $user->id)->firstOrFail();
 

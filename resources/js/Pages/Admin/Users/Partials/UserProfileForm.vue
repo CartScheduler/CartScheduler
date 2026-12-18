@@ -51,6 +51,7 @@ const form = precognitiveForm({
   responsible_brother: props.user.responsible_brother,
   is_enabled: props.user.is_enabled,
   is_unrestricted: props.user.is_unrestricted,
+  receives_notification_emails: props.user.receives_notification_emails ?? true,
 });
 
 const { resetNavigationBlock } = blockNavigation(form);
@@ -470,6 +471,28 @@ watch([() => form.gender, () => form.appointment], ([gender, appointment]) => {
             <JetInputError :message="form.errors['is_enabled']" class="mt-2" />
             <div class="col-span-2 text-sm">
               <span class="italic font-medium">Inactive users</span> cannot log into or interact with the system.
+            </div>
+          </div>
+
+          <!-- Notification Emails -->
+          <div class="card grid grid-cols-[max-content_1fr] items-center gap-x-4 gap-y-2">
+            <JetLabel for="receives-notification-emails"
+                      value="Notification Emails"
+                      :form
+                      error-key="receives_notification_emails" />
+            <PSelectButton name="receives-notification-emails"
+                           id="receives-notification-emails"
+                           v-model="form.receives_notification_emails"
+                           option-label="label"
+                           option-value="value"
+                           :options="[
+                             { label: 'Off', value: false },
+                             { label: 'On', value: true },
+                           ]" />
+            <JetInputError :message="form.errors['receives_notification_emails']" class="col-span-2 mt-2" />
+            <div class="col-span-2 text-sm">
+              Emails about their shifts. The volunteer can also change this on their profile.
+              Account emails, such as password resets, are always sent.
             </div>
           </div>
         </div>

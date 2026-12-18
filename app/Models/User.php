@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\AssignmentSource;
 use App\Models\Traits\User\AttachesSpouse;
 use App\Models\Traits\User\RevokesUserAccess;
 use App\Models\Traits\User\SendsWelcomeEmail;
@@ -41,6 +42,7 @@ class User extends Authenticatable
         return [
             'is_enabled' => 'boolean',
             'is_unrestricted' => 'boolean',
+            'receives_notification_emails' => 'boolean',
             'responsible_brother' => 'boolean',
             'email_verified_at' => 'datetime',
             'year_of_birth' => 'integer',
@@ -56,6 +58,15 @@ class User extends Authenticatable
         static::updating(static fn (self $user) => self::detachSpouse($user));
         static::updated(static fn (self $user) => self::revokePrivilegedAccess($user));
     }
+
+    /**
+     * Matches the column defaults, so a user who has not been reloaded from the database still has them.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'receives_notification_emails' => true,
+    ];
 
     /**
      * The attributes that are mass assignable.
@@ -75,6 +86,7 @@ class User extends Authenticatable
         'serving_as',
         'responsible_brother',
         'is_unrestricted',
+        'receives_notification_emails',
         'password',
         'role',
     ];
@@ -101,6 +113,16 @@ class User extends Authenticatable
     public function scopeEnabled(Builder $query): Builder
     {
         return $query->where('is_enabled', true);
+    }
+
+    /**
+     * Users who have not turned off Notification emails. System emails ignore this.
+     *
+     * @param  Builder<User>  $query
+     */
+    public function scopeReceivesNotificationEmails(Builder $query): void
+    {
+        $query->where('receives_notification_emails', true);
     }
 
     /** @noinspection PhpUnused */
@@ -168,9 +190,16 @@ class User extends Authenticatable
         return $this->shifts()->wherePivot('shift_date', is_string($date) ? $date : $date->toDateString());
     }
 
-    public function attachShiftOnDate(Shift|int $shift, Carbon|string $date): void
+    /**
+     * Provenance is required: NULL is reserved for assignments made before it was recorded.
+     */
+    public function attachShiftOnDate(Shift|int $shift, Carbon|string $date, User $assignedBy, AssignmentSource $source): void
     {
-        $this->shifts()->attach($shift, ['shift_date' => $date]);
+        $this->shifts()->attach($shift, [
+            'shift_date' => $date,
+            'assigned_by' => $assignedBy->getKey(),
+            'assignment_source' => $source->value,
+        ]);
     }
 
     public function detachShiftOnDate(Shift|int $shift, Carbon|string $date): int

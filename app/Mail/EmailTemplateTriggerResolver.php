@@ -6,18 +6,23 @@ use App\Actions\MapDayOfWeek;
 use App\Data\EmailTemplateTriggerData;
 use App\Enums\DBPeriod;
 use App\Enums\EmailTemplateTriggerType;
+use App\Settings\ShiftReminderSettings;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 class EmailTemplateTriggerResolver
 {
-    public function __construct(private readonly MapDayOfWeek $mapDayOfWeek) {}
+    public function __construct(
+        private readonly MapDayOfWeek $mapDayOfWeek,
+        private readonly ShiftReminderSettings $shiftReminderSettings,
+    ) {}
 
     public function for(string $templateKey): ?EmailTemplateTriggerData
     {
         return match ($templateKey) {
             'shift-assignments-released' => $this->shiftAssignmentsReleased(),
+            'shift-reminder' => $this->shiftReminder(),
             'user-account-created' => $this->userAccountCreated(),
             default => null,
         };
@@ -36,16 +41,31 @@ class EmailTemplateTriggerResolver
         $periodLabel = $period === DBPeriod::Week
             ? Str::plural('week', $duration)
             : Str::plural('month', $duration);
-        $when = match (true) {
-            $daily => "each day at {$formattedTime} ({$timezone})",
-            $period === DBPeriod::Week => "every {$this->formattedReleaseDay($releaseDay)} at {$formattedTime} ({$timezone})",
-            default => "on the 1st of each month at {$formattedTime} ({$timezone})",
+        $summary = match (true) {
+            $daily => "Sent every day at {$formattedTime} ({$timezone}). Each email covers one day of shifts, {$duration} {$periodLabel} ahead.",
+            $period === DBPeriod::Week => "Sent every {$this->formattedReleaseDay($releaseDay)} at {$formattedTime} ({$timezone}). Each email covers one week of shifts, {$duration} {$periodLabel} ahead.",
+            $duration === 1 => "Sent on the 1st of each month at {$formattedTime} ({$timezone}). Each email covers the following month's shifts.",
+            default => "Sent on the 1st of each month at {$formattedTime} ({$timezone}). Each email covers one month of shifts, {$duration} {$periodLabel} ahead.",
         };
 
         return new EmailTemplateTriggerData(
             type: EmailTemplateTriggerType::System,
             enabled: $enabled,
-            summary: "Sent {$when} when a new reservation window is released ({$duration} {$periodLabel} ahead).",
+            summary: $summary,
+        );
+    }
+
+    private function shiftReminder(): EmailTemplateTriggerData
+    {
+        $settings = $this->shiftReminderSettings;
+        $formattedTime = Carbon::now()->setTimeFromTimeString($settings->sendAt)->format('g:i A');
+        $timezone = (string) config('app.timezone');
+        $shiftDay = $settings->daysBefore === 1 ? 'the next day' : "{$settings->daysBefore} days later";
+
+        return new EmailTemplateTriggerData(
+            type: EmailTemplateTriggerType::System,
+            enabled: $settings->enabled,
+            summary: "Sent every day at {$formattedTime} ({$timezone}), about the shifts {$shiftDay}.",
         );
     }
 

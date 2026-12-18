@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\ErrorApiResource;
+use App\Enums\AssignmentSource;
 use App\Models\Location;
 use App\Models\Shift;
 use App\Models\ShiftUser;
@@ -187,6 +188,31 @@ test('list of users doesnt include disabled', function () {
         ->assertJsonCount(5)
         ->assertJsonPath('0.id', $admin->getKey())
         ->assertJsonPath('1.id', $enabledUser->getKey());
+});
+
+test('admin can assign a user to a shift when the app is not in English', function () {
+    $admin = User::factory()->adminRoleUser()->create(['is_enabled' => true]);
+    $volunteer = User::factory()->userRoleUser()->male()->create(['is_enabled' => true]);
+    $location = Location::factory()->create();
+    $shift = Shift::factory()->everyDay9am()->create(['location_id' => $location->id]);
+    $this->travelTo('2023-01-02 09:00:00');
+    app()->setLocale('fr');
+    Carbon::setLocale('fr');
+
+    $this->actingAs($admin)
+        ->putJson('/admin/toggle-shift-for-user', [
+            'date' => '2023-01-03',
+            'do_reserve' => true,
+            'location' => $location->id,
+            'shift' => $shift->id,
+            'user' => $volunteer->getKey(),
+        ])
+        ->assertOk();
+
+    $this->assertDatabaseHas('shift_user', ['shift_id' => $shift->id, 'user_id' => $volunteer->getKey(), 'shift_date' => '2023-01-03']);
+})->after(function () {
+    app()->setLocale(config('app.locale'));
+    Carbon::setLocale(config('app.locale'));
 });
 
 test('admin can assign a user to a shift', function () {
@@ -416,7 +442,7 @@ test('volunteer can be moved to a different shift', function () {
     $date2 = $date->addDay();
 
     // Add user 1 on shift 1 to the next day
-    $firstShift->users->first()->attachShiftOnDate($firstShift, $date2);
+    $firstShift->users->first()->attachShiftOnDate($firstShift, $date2, $admin, AssignmentSource::Admin);
     $firstShift->refresh();
 
     // Just to be sure we have the correct number of shifts

@@ -897,6 +897,20 @@ test('the welcome email escapes the characters that matter in a name', function 
     (new UserAccountCreated($user))->assertSeeInHtml("Dear $expected, an account has been created for you", escape: false);
 })->with('specialCharacterNameProvider');
 
+test('Markdown in a name cannot become a link, an image or emphasis in the welcome email', function () {
+    $user = User::factory()->enabled()->state([
+        'name' => 'Bob [click](http://evil.test) ![x](http://evil.test/x.png) *Smith*',
+        'password' => null,
+    ])->create();
+
+    $html = (new UserAccountCreated($user))->render();
+
+    expect($html)->toContain('Dear Bob [click](http://evil.test) ![x](http://evil.test/x.png) *Smith*, an account')
+        ->not->toContain('href="http://evil.test')
+        ->not->toContain('<img')
+        ->not->toContain('<em>');
+});
+
 test('a script tag in a name cannot reach the welcome email as markup', function () {
     $user = User::factory()->enabled()->state(['name' => '<script>alert(1)</script>', 'password' => null])->create();
 

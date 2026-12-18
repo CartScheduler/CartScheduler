@@ -8,6 +8,8 @@ export type MenuItem = {
   routeName?: string | undefined;
   href?: string;
   isDropdown?: boolean;
+  /** A count shown beside the label, e.g. open items needing attention. Hidden when 0 or unset. */
+  badge?: number;
   submenu?: MenuItem[];
   command?: () => void;
 };
