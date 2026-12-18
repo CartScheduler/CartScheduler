@@ -3,6 +3,30 @@ declare namespace App.Data {
     id: number;
     name: string;
   };
+  export type AssignmentIssueCountsData = {
+    open: number;
+    next_7_days: number;
+  };
+  export type AssignmentIssueData = {
+    id: number;
+    reason: App.Enums.AssignmentIssueReason;
+    reason_label: string;
+    shift_date: string;
+    start_time: TwentyFourHourTime;
+    end_time: TwentyFourHourTime;
+    location_name: string;
+    volunteer_id: number;
+    volunteer_name: string;
+    volunteer_email: string;
+    volunteer_phone: string;
+    holiday_start?: string;
+    holiday_end?: string;
+    holiday_description?: string;
+    assignment_source?: App.Enums.AssignmentSource;
+    assignment_source_label?: string;
+    assigned_by_name?: string;
+    other_volunteers: string[];
+  };
   export type AvailabilityData = {
     day_monday?: Array<App.Enums.AvailabilityHours>;
     day_tuesday?: Array<App.Enums.AvailabilityHours>;
@@ -41,6 +65,24 @@ declare namespace App.Data {
     parent?: string;
     collection?: string;
     item?: string;
+  };
+  export type EmailSendPreviewData = {
+    sends_at: string;
+    sends_at_label: string;
+    period_start: string;
+    period_end: string;
+    period_label: string;
+    enabled: boolean;
+    recipients: Array<App.Data.EmailSendPreviewRecipientData>;
+    disabled_volunteers: Array<App.Data.EmailSendPreviewRecipientData>;
+    on_holiday: Array<App.Data.EmailSendPreviewRecipientData>;
+    opted_out: Array<App.Data.EmailSendPreviewRecipientData>;
+    already_emailed: Array<App.Data.EmailSendPreviewRecipientData>;
+  };
+  export type EmailSendPreviewRecipientData = {
+    name: string;
+    email: string;
+    assignment_count: number;
   };
   export type EmailTemplateData = {
     id: number;
@@ -105,6 +147,7 @@ declare namespace App.Data {
     filled_fridays?: number;
     filled_saturdays?: number;
     availability_comments?: string;
+    is_on_holiday?: boolean;
   };
   export type FailedJobData = {
     uuid: string;
@@ -268,6 +311,11 @@ declare namespace App.Data {
     location?: App.Data.LocationData;
     js_days: [boolean, boolean, boolean, boolean, boolean, boolean, boolean];
   };
+  export type ShiftReminderSettingsData = {
+    enabled: boolean;
+    send_at: string;
+    days_before: number;
+  };
   export type SpouseAdminData = {
     id: number;
     name: string;
@@ -291,6 +339,7 @@ declare namespace App.Data {
     is_enabled: boolean;
     is_unrestricted: boolean;
     has_logged_in: boolean;
+    receives_notification_emails: boolean;
   };
   export type UserData = {
     name: string;
@@ -324,13 +373,15 @@ declare namespace App.Data {
 }
 declare namespace App.Enums {
   export type Appointment = "elder" | "ministerial servant";
+  export type AssignmentIssueReason = "holiday";
+  export type AssignmentSource = "self" | "admin";
   export type AvailabilityHours = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23;
-  export type CacheKey = "total-users" | "total-locations" | "shift-filled-data" | "outstanding-reports" | "queue-heartbeat" | "scheduler-heartbeat";
+  export type CacheKey = "total-users" | "total-locations" | "shift-filled-data" | "outstanding-reports" | "queue-heartbeat" | "scheduler-heartbeat" | "pending-assignment-activity";
   export type DBPeriod = "MONTH" | "MONTHS" | "WEEK" | "WEEKS";
   export type EmailTemplateTriggerType = "system" | "manual";
   export type MaritalStatus = "single" | "married" | "separated" | "divorced" | "widowed";
   export type NotificationStatus = "queued" | "sending" | "retrying" | "sent" | "failed" | "skipped";
-  export type NotificationType = "shift-assignments-released" | "user-account-created" | "password-reset" | "verify-email" | "team-invitation";
+  export type NotificationType = "shift-assignments-released" | "shift-reminder" | "user-account-created" | "password-reset" | "verify-email" | "team-invitation";
   export type Role = "admin" | "user";
   export type ServingAs = "field missionary" | "special pioneer" | "bethel family member" | "circuit overseer" | "regular pioneer" | "publisher";
 }

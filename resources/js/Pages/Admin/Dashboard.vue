@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { Link, usePoll } from "@inertiajs/vue3";
+import AssignmentIssuesPanel from "@/Pages/Admin/Dashboard/AssignmentIssuesPanel.vue";
 import CartReservationManagement from "@/Pages/Admin/Dashboard/CartReservationManagement.vue";
 import FilledShiftsChart from "@/Pages/Admin/Dashboard/FilledShiftsChart.vue";
 import NotificationsPanel from "@/Pages/Admin/Dashboard/NotificationsPanel.vue";
 import QueueStatusPanel from "@/Pages/Admin/Dashboard/QueueStatusPanel.vue";
 import Tags from "@/Pages/Admin/Dashboard/Tags.vue";
 
-const { notificationStats = null, queueStatus = null } = defineProps<{
+const { notificationStats = null, queueStatus = null, assignmentIssues = null, openOnDate = null } = defineProps<{
   totalUsers: number;
   totalLocations: number;
   shiftFilledData: App.Data.FilledShiftData[];
@@ -14,6 +15,10 @@ const { notificationStats = null, queueStatus = null } = defineProps<{
   /** Only sent to admins on the Settings list. */
   notificationStats?: App.Data.NotificationStatsData | null;
   queueStatus?: App.Data.QueueStatusData | null;
+  /** Only sent while user availability is enabled. */
+  assignmentIssues?: App.Data.AssignmentIssueCountsData | null;
+  /** The day to open the shifts on (YYYY-MM-DD), when the dashboard was opened with `?date=`. */
+  openOnDate?: string | null;
 }>();
 
 // Keep the queue and notification panels current without reloading the rest of the page.
@@ -29,6 +34,8 @@ if (notificationStats || queueStatus) {
   </PageHeader>
   <div class="">
     <div class="grid gap-3 sm:grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
+      <AssignmentIssuesPanel v-if="assignmentIssues" :counts="assignmentIssues" />
+
       <Link :href="route('admin.reports.index')"
             class="card grid grid-cols-[2fr_3fr] gap-4 items-center cursor-pointer subtle-zoom transition-[transform,background-color,color] duration-300">
         <div class="text-6xl font-semibold justify-self-center">{{ outstandingReports }}</div>
@@ -70,7 +77,7 @@ if (notificationStats || queueStatus) {
         counts sit on one or two rows and cost nothing, so the order stands.
       -->
       <div class="dashboard std-border col-span-full grid grid-cols-1 max-sm:order-first sm:rounded-lg sm:border sm:p-6">
-        <CartReservationManagement />
+        <CartReservationManagement :open-on-date="openOnDate" />
       </div>
       <div
           class="col-span-full border border-neutral-300/75 dark:border-neutral-700/75 p-6 rounded-lg grid grid-cols-1">

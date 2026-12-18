@@ -18,8 +18,7 @@ test('shift assignments weekly schedule explains when the email is sent', functi
     expect($trigger)->not->toBeNull();
     expect($trigger->type)->toBe(EmailTemplateTriggerType::System);
     expect($trigger->enabled)->toBeTrue();
-    expect($trigger->summary)->toContain('every Monday at 12:00 PM (UTC)');
-    expect($trigger->summary)->toContain('2 weeks ahead');
+    expect($trigger->summary)->toBe('Sent every Monday at 12:00 PM (UTC). Each email covers one week of shifts, 2 weeks ahead.');
 });
 
 test('shift assignments disabled note and monthly schedule', function () {
@@ -32,8 +31,16 @@ test('shift assignments disabled note and monthly schedule', function () {
     expect($trigger)->not->toBeNull();
     expect($trigger->type)->toBe(EmailTemplateTriggerType::System);
     expect($trigger->enabled)->toBeFalse();
-    expect($trigger->summary)->toContain('on the 1st of each month at 9:00 AM (Australia/Melbourne)');
-    expect($trigger->summary)->toContain('1 month ahead');
+    expect($trigger->summary)->toBe("Sent on the 1st of each month at 9:00 AM (Australia/Melbourne). Each email covers the following month's shifts.");
+});
+
+test('shift assignments monthly schedule over several months', function () {
+    Config::set('app.timezone', 'UTC');
+    $this->setConfig(2, DBPeriod::Month, false, 'SUN', '09:00');
+
+    $trigger = app(EmailTemplateTriggerResolver::class)->for('shift-assignments-released');
+
+    expect($trigger->summary)->toBe('Sent on the 1st of each month at 9:00 AM (UTC). Each email covers one month of shifts, 2 months ahead.');
 });
 
 test('shift assignments daily schedule', function () {
@@ -46,7 +53,7 @@ test('shift assignments daily schedule', function () {
     expect($trigger)->not->toBeNull();
     expect($trigger->type)->toBe(EmailTemplateTriggerType::System);
     expect($trigger->enabled)->toBeTrue();
-    expect($trigger->summary)->toContain('each day at 12:00 AM (UTC)');
+    expect($trigger->summary)->toBe('Sent every day at 12:00 AM (UTC). Each email covers one day of shifts, 1 week ahead.');
 });
 
 test('user account created trigger explains when the email is sent', function () {

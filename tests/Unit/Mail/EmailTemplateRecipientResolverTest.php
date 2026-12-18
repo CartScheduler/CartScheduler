@@ -6,8 +6,7 @@ test('shift assignments explains who receives the email', function () {
     $recipients = app(EmailTemplateRecipientResolver::class)->for('shift-assignments-released');
 
     expect($recipients)->not->toBeNull();
-    expect($recipients->summary)->toContain('pre-assigned');
-    expect($recipients->summary)->toContain('reservation window');
+    expect($recipients->summary)->toBe('Volunteers with shifts in the next Release Period.');
 });
 
 test('user account created explains who receives the email', function () {

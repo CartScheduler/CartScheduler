@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Enums\NotificationStatus;
+use App\Enums\NotificationType;
+use App\Notifications\NotificationLogger;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -81,6 +83,23 @@ class NotificationLog extends Model
             ->orWhere(fn (Builder $query) => $query
                 ->where('status', NotificationStatus::Sending)
                 ->where('updated_at', '<', now()->subMinutes(self::STALLED_AFTER_MINUTES))));
+    }
+
+    /**
+     * Rows that cover their assignments for an email that goes out once per assignment: emailed or on its way, or
+     * skipped because the volunteer had turned off Notification emails. The skip counts too, so a later send does not
+     * skip them again and again, and does not email them about it once they turn the emails back on.
+     *
+     * @param  Builder<NotificationLog>  $query
+     */
+    public function scopeCoversAssignments(Builder $query, NotificationType $type): void
+    {
+        $query->where('type', $type->value)
+            ->where(fn (Builder $query) => $query
+                ->whereIn('status', NotificationStatus::active())
+                ->orWhere(fn (Builder $query) => $query
+                    ->where('status', NotificationStatus::Skipped)
+                    ->where('error', NotificationLogger::TURNED_OFF_NOTIFICATION_EMAILS)));
     }
 
     /**

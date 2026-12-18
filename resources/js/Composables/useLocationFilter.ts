@@ -27,9 +27,13 @@ export interface EmptyShift {
   available_to: string | undefined;
 }
 
-export default function(timezone: Ref<string>, canAdmin = false) {
+/**
+ * @param initialDate The day to open on instead of today. Set here, before the picker mounts, so the calendar
+ *   starts on that month: PrimeVue keeps showing the old month when its value changes from outside after mounting.
+ */
+export default function(timezone: Ref<string>, canAdmin = false, initialDate?: Date) {
 
-  const date = ref(setHours(utcToZonedTime(new Date(), timezone.value), 12));
+  const date = ref(initialDate ?? setHours(utcToZonedTime(new Date(), timezone.value), 12));
   /** The date the current serverLocations/serverDates were fetched for. */
   const loadedDate = ref<Date>(date.value);
 
