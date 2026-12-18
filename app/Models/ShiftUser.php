@@ -58,6 +58,19 @@ class ShiftUser extends Pivot
     }
 
     /**
+     * Only assignments a volunteer can actually turn up for: their shift and its location are enabled, and the shift
+     * runs on the assignment date. Emails about assignments use this so none mentions a shift that does not happen.
+     *
+     * @param  Builder<ShiftUser>  $query
+     */
+    public function scopeOnShiftThatRuns(Builder $query): void
+    {
+        $query->whereHas('shift', fn (Builder $shifts) => self::whereShiftRunsOnAssignmentDate($shifts)
+            ->where('is_enabled', true)
+            ->whereHas('location', fn (Builder $locations) => $locations->where('is_enabled', true)));
+    }
+
+    /**
      * Only assignments on a date their shift runs: inside its available from/to dates, on a ticked weekday. The
      * assignment is kept when an admin changes those, so it can still fall on a date the shift no longer runs.
      *
