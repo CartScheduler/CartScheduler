@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\ErrorApiResource;
 use App\Actions\ToggleUserOntoShift;
+use App\Enums\AssignmentSource;
 use App\Enums\ToggleReservationStatus;
 use App\Http\Controllers\ValidationRules\ToggleShiftReservationControllerRules;
 use App\Models\User;
@@ -30,7 +31,7 @@ class ToggleUserOntoShiftReservationController extends Controller
         $rules = $this->toggleShiftReservationControllerRules->execute($user, $request->all(), true);
 
         $data = $request->validate($rules);
-        $status = $this->toggleUserOntoShift->execute($user, $data);
+        $status = $this->toggleUserOntoShift->execute($user, $data, $request->user(), AssignmentSource::Admin);
 
         return match ($status) {
             ToggleReservationStatus::RESERVATION_MADE => response('Reservation made', 200),

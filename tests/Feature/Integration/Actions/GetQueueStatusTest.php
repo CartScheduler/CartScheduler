@@ -42,7 +42,9 @@ test('a sync queue is reported as switched off', function () {
 
     expect($status->healthy)->toBeFalse()
         ->and($status->summary)->toBe('It needs to be configured.')
-        ->and($status->problems[0])->toContain('QUEUE_CONNECTION=sync');
+        ->and($status->problems[0])->toContain('QUEUE_CONNECTION=sync')
+        ->and($status->problems[0])->toContain('logged straight away instead of after its 10-minute grouping')
+        ->and($status->problems[0])->toContain('Set QUEUE_CONNECTION=database in the .env file');
 });
 
 test('a scheduler that has never run is reported with the cron to add', function () {

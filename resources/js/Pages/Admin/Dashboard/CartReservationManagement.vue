@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { usePage } from "@inertiajs/vue3";
+import { router, usePage } from "@inertiajs/vue3";
 import axios, { isAxiosError } from "axios";
-import { format, parse } from "date-fns";
+import { format, parse, setHours } from "date-fns";
 import { useConfirm } from "primevue";
 import { computed, onMounted, reactive, ref } from "vue";
 import useLocationFilter from "@/Composables/useLocationFilter";
@@ -13,10 +13,23 @@ import type { Ref } from "vue";
 import type { Location, Shift } from "@/Composables/useLocationFilter";
 import type { Selection } from "@/Pages/Admin/Dashboard/MoveUserField.vue";
 
+const { openOnDate = null } = defineProps<{
+  /** The day to open on (YYYY-MM-DD), from `?date=` on the dashboard URL; the server has already checked it. */
+  openOnDate?: string | null;
+}>();
+
 const toast = useToast();
 const confirm = useConfirm();
 
 const timezone = computed<string>(() => usePage().props.shiftAvailability.timezone);
+
+const parseOpenOnDate = (value: string | null): Date | undefined => {
+  if (!value) {
+    return undefined;
+  }
+  const parsedDate = parse(value, "yyyy-MM-dd", new Date());
+  return Number.isNaN(parsedDate.getTime()) ? undefined : setHours(parsedDate, 12);
+};
 
 const {
   date,
@@ -26,7 +39,18 @@ const {
   freeShifts,
   serverDates,
   getShifts,
-} = useLocationFilter(timezone as Ref<string>, true);
+} = useLocationFilter(timezone as Ref<string>, true, parseOpenOnDate(openOnDate));
+
+/**
+ * Assigning, moving or removing a volunteer can open or close an Assignment issue. Those changes go through axios,
+ * not an Inertia visit, so ask for the two counts again: the dashboard panel and the badge in the admin menu.
+ */
+const refreshAssignmentIssueCounts = () => {
+  if (!usePage().props.enableUserAvailability) {
+    return;
+  }
+  router.reload({ only: ["assignmentIssues", "assignmentIssueCount"] });
+};
 
 const gridCols = {
   // See tailwind.config.js
@@ -140,6 +164,7 @@ const moveVolunteer = async () => {
   } finally {
     selectedMoveUser.value = undefined;
     await getShifts(false);
+    refreshAssignmentIssueCounts();
     clearTimeout(timeoutId);
     isLoading.value = false;
   }
@@ -150,9 +175,34 @@ type AssignVolunteerPayload = {
   volunteerName: string;
   location: Location;
   shift: Shift;
+  isOnHoliday?: boolean;
 };
 
-const assignVolunteer = async ({ volunteerId, volunteerName, location, shift }: AssignVolunteerPayload) => {
+const assignVolunteer = (payload: AssignVolunteerPayload) => {
+  if (!payload.isOnHoliday) {
+    void doAssignVolunteer(payload);
+    return;
+  }
+  confirm.require({
+    header: "Volunteer is on holiday",
+    group: "manage-volunteer",
+    message: `${payload.volunteerName} is on holiday on ${format(date.value, "EEE d MMM")}. Assign them anyway?`,
+    icon: "iconify mdi--warning-outline",
+    rejectProps: {
+      label: "Cancel",
+      severity: "secondary",
+      outlined: true,
+    },
+    acceptProps: {
+      label: "Assign anyway",
+    },
+    accept: () => {
+      void doAssignVolunteer(payload);
+    },
+  });
+};
+
+const doAssignVolunteer = async ({ volunteerId, volunteerName, location, shift }: AssignVolunteerPayload) => {
   const timeoutId = setTimeout(() => isLoading.value = true, 1000);
 
   try {
@@ -173,6 +223,7 @@ const assignVolunteer = async ({ volunteerId, volunteerName, location, shift }: 
     }
   } finally {
     await getShifts(false);
+    refreshAssignmentIssueCounts();
     clearTimeout(timeoutId);
     isLoading.value = false;
   }
@@ -218,6 +269,7 @@ const removeVolunteer = async () => {
   } finally {
     selectedRemoveUser.value = undefined;
     await getShifts(false);
+    refreshAssignmentIssueCounts();
 
     clearTimeout(timeoutId);
 

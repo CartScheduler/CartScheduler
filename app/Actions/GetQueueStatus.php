@@ -4,6 +4,7 @@ namespace App\Actions;
 
 use App\Data\QueueStatusData;
 use App\Enums\CacheKey;
+use App\Listeners\DebounceAssignmentActivity;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -32,7 +33,7 @@ class GetQueueStatus
 
         if ($connection === 'sync') {
             $needsSetup = true;
-            $problems[] = 'The queue is switched off (QUEUE_CONNECTION=sync), so emails are sent while people wait, and failed ones are not retried. Set QUEUE_CONNECTION=database.';
+            $problems[] = 'The queue is switched off (QUEUE_CONNECTION=sync), so emails are sent while people wait, failed ones are not retried, and every shift change is logged straight away instead of after its '.DebounceAssignmentActivity::WINDOW_MINUTES.'-minute grouping. Set QUEUE_CONNECTION=database in the .env file, and add a cron job that runs "php artisan schedule:run" every minute.';
         } else {
             if ($this->isStale($schedulerRanAt)) {
                 $needsSetup = $schedulerRanAt === null;

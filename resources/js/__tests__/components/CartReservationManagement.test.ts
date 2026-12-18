@@ -11,8 +11,15 @@ const toast = vi.hoisted(() => ({
   info: vi.fn(),
 }));
 
+const routerReload = vi.hoisted(() => vi.fn());
+const pageProps = vi.hoisted(() => ({
+  shiftAvailability: { timezone: "Australia/Melbourne" },
+  enableUserAvailability: true as boolean | undefined,
+}));
+
 vi.mock("@inertiajs/vue3", () => ({
-  usePage: () => ({ props: { shiftAvailability: { timezone: "Australia/Melbourne" } } }),
+  router: { reload: routerReload },
+  usePage: () => ({ props: pageProps }),
 }));
 
 vi.mock("primevue", () => ({
@@ -25,11 +32,13 @@ vi.mock("axios", () => ({
   default: {
     get: vi.fn(() => Promise.resolve({ data: shiftsPayload() })),
     delete: vi.fn(() => Promise.resolve({ data: {} })),
+    put: vi.fn(() => Promise.resolve({ data: {} })),
   },
   isAxiosError: () => false,
 }));
 
-vi.stubGlobal("route", vi.fn((name: string) => `/${name}`));
+const route = vi.hoisted(() => vi.fn((name: string) => `/${name}`));
+vi.stubGlobal("route", route);
 
 const volunteer = {
   id: 31,
@@ -38,6 +47,15 @@ const volunteer = {
   gender: "female",
   mobile_phone: "0412 345 678",
 };
+
+const assignLocation = { id: 7, name: "Town Square" };
+const assignShift = { id: 5, start_time: "09:00:00" };
+
+/** What the stubbed volunteer picker emits when its buttons are pressed. */
+const assignPayloads = [
+  { volunteerId: 41, volunteerName: "Holly Away", location: assignLocation, shift: assignShift, isOnHoliday: true },
+  { volunteerId: 42, volunteerName: "Harry Home", location: assignLocation, shift: assignShift, isOnHoliday: false },
+];
 
 const shiftsPayload = () => ({
   locations: [{
@@ -62,13 +80,30 @@ const shiftsPayload = () => ({
   maxDateReservation: "2030-01-01",
 });
 
+/** The date each calendar was given when it mounted: PrimeVue shows that month and keeps showing it. */
+const datesThePickerMountedWith: Date[] = [];
+
 const stubs = {
-  DatePicker: { template: "<div data-testid='date-picker' />" },
+  DatePicker: {
+    props: ["date"],
+    setup: (props: Record<string, unknown>) => {
+      datesThePickerMountedWith.push(props["date"] as Date);
+    },
+    template: "<div data-testid='date-picker' />",
+  },
   ComponentSpinner: { template: "<div><slot /></div>" },
   Accordion: { template: "<div><slot /></div>" },
   AccordionPanel: { template: "<div><slot name='title' /><slot /></div>" },
   MoveUserField: { template: "<div />" },
-  UserActionsModal: { template: "<div />" },
+  // Stands in for the volunteer picker: one button per payload it should emit.
+  UserActionsModal: {
+    emits: ["assignVolunteer"],
+    setup: () => ({ assignPayloads }),
+    template: `<div>
+      <button v-for="payload in assignPayloads" :key="payload.volunteerId"
+              @click="$emit('assignVolunteer', payload)">Assign {{ payload.volunteerName }}</button>
+    </div>`,
+  },
   PConfirmDialog: { template: "<div />" },
   User: { template: "<div />" },
   EmptySlot: { template: "<div />" },
@@ -84,8 +119,9 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 /** Lets queued promise callbacks run without leaning on timers. */
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-const renderManagement = async () => {
+const renderManagement = async (props: { openOnDate?: string | null } = {}) => {
   const utils = render(CartReservationManagement, {
+    props,
     global: { directives: { tooltip: () => {} }, stubs },
   });
 
@@ -177,5 +213,131 @@ describe("CartReservationManagement", () => {
     expect(axios.delete).toHaveBeenCalledTimes(1);
     expect(toast.warning).toHaveBeenCalledTimes(1);
     expect(toast.error).not.toHaveBeenCalled();
+  });
+});
+
+describe("CartReservationManagement: assigning a volunteer", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("assigns a volunteer who is not on holiday without asking", async () => {
+    const axios = (await import("axios")).default;
+    await renderManagement();
+
+    await fireEvent.click(screen.getByText("Assign Harry Home"));
+    await flush();
+
+    expect(confirmRequire).not.toHaveBeenCalled();
+    expect(axios.put).toHaveBeenCalledWith("/admin/toggle-shift-for-user", expect.objectContaining({ user: 42, do_reserve: true }));
+  });
+
+  it("asks for confirmation before assigning a volunteer who is on holiday", async () => {
+    const axios = (await import("axios")).default;
+    await renderManagement();
+
+    await fireEvent.click(screen.getByText("Assign Holly Away"));
+    await flush();
+
+    expect(axios.put).not.toHaveBeenCalled();
+    const options = confirmRequire.mock.calls.at(-1)?.[0] as { message: string; header: string; accept: () => void };
+    expect(options.header).toBe("Volunteer is on holiday");
+    expect(options.message).toContain("Holly Away is on holiday");
+
+    options.accept();
+    await flush();
+
+    expect(axios.put).toHaveBeenCalledWith("/admin/toggle-shift-for-user", expect.objectContaining({ user: 41, do_reserve: true }));
+  });
+});
+
+describe("CartReservationManagement: opening on a date", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    datesThePickerMountedWith.length = 0;
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("opens on the requested date, which the calendar starts on, and fetches it once", async () => {
+    await renderManagement({ openOnDate: "2030-05-10" });
+
+    expect(route).toHaveBeenCalledTimes(1);
+    expect(route).toHaveBeenCalledWith("admin.assigned-shifts", "2030-05-10");
+    // Set before the calendar mounts, so it shows May 2030 rather than snapping back to this month.
+    expect(datesThePickerMountedWith).toHaveLength(1);
+    expect(datesThePickerMountedWith[0]).toEqual(new Date(2030, 4, 10, 12));
+  });
+
+  it("fetches once when the requested date is today", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2030, 4, 10, 9));
+
+    await renderManagement({ openOnDate: "2030-05-10" });
+
+    expect(route).toHaveBeenCalledTimes(1);
+    expect(route).toHaveBeenCalledWith("admin.assigned-shifts", "2030-05-10");
+  });
+
+  it("opens on today when the requested date cannot be read", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2030, 4, 10, 9));
+
+    await renderManagement({ openOnDate: "not-a-date" });
+
+    expect(route).toHaveBeenCalledTimes(1);
+    expect(route).toHaveBeenCalledWith("admin.assigned-shifts", "2030-05-10");
+  });
+
+  it("opens on today without a requested date, and never touches the URL or history", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2030, 4, 10, 9));
+    const historyLength = window.history.length;
+
+    await renderManagement();
+
+    expect(route).toHaveBeenCalledTimes(1);
+    expect(route).toHaveBeenCalledWith("admin.assigned-shifts", "2030-05-10");
+    expect(window.history.length).toBe(historyLength);
+  });
+});
+
+describe("CartReservationManagement: assignment issue counts", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    pageProps.enableUserAvailability = true;
+  });
+
+  const expectCountsReloaded = () => expect(routerReload).toHaveBeenCalledWith({ only: ["assignmentIssues", "assignmentIssueCount"] });
+
+  it("reloads the counts after a volunteer is assigned", async () => {
+    await renderManagement();
+
+    await fireEvent.click(screen.getByText("Assign Harry Home"));
+    await flush();
+
+    expectCountsReloaded();
+  });
+
+  it("reloads the counts after a volunteer is removed", async () => {
+    await renderManagement();
+
+    const options = await pressRemove();
+    options.accept();
+    await flush();
+
+    expectCountsReloaded();
+  });
+
+  it("does not reload when user availability is disabled, because there are no counts", async () => {
+    pageProps.enableUserAvailability = undefined;
+    await renderManagement();
+
+    await fireEvent.click(screen.getByText("Assign Harry Home"));
+    await flush();
+
+    expect(routerReload).not.toHaveBeenCalled();
   });
 });

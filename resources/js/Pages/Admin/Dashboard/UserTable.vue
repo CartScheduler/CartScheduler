@@ -3,6 +3,7 @@ import { format, parse } from "date-fns";
 import { Menu as VMenu } from "floating-vue";
 import { computed, inject, ref, watchEffect } from "vue";
 import QuestionCircle from "@/Components/Icons/QuestionCircle.vue";
+import WarningBadge from "@/Components/WarningBadge.vue";
 import { numberOfWeeks } from "@/Composables/useAvailabilityActions";
 import useToast from "@/Composables/useToast";
 import FilledShiftsIndicator from "@/Pages/Admin/Dashboard/FilledShiftsIndicator.vue";
@@ -191,6 +192,7 @@ const tableRows = computed(() => {
       birthYear: volunteer.birth_year,
       mobilePhone: volunteer.mobile_phone,
       lastLocation: volunteer.last_location_name ?? null,
+      isOnHoliday: Boolean(volunteer.is_on_holiday),
       daysAlreadyRostered,
       daysAvailable,
     };
@@ -220,13 +222,13 @@ const calcShiftPercentage = (daysRostered: DayCounts, daysAvailable: DayCounts) 
   return Math.round((sumOfDaysRostered / sumOfDaysAvailable) * 100);
 };
 
-const assignVolunteer = (volunteerId: number, volunteerName: string) => {
+const assignVolunteer = (volunteerId: number, volunteerName: string, isOnHoliday: boolean) => {
   // The button only exists inside a row of the table the modal opened for a
   // shift, so neither can be missing by the time it is pressed.
   if (!props.location || !props.shift) {
     return;
   }
-  emit("assignVolunteer", { volunteerId, volunteerName, location: props.location, shift: props.shift });
+  emit("assignVolunteer", { volunteerId, volunteerName, location: props.location, shift: props.shift, isOnHoliday });
 };
 
 const bodyRowClassNameFunction = (item: { gender?: string }) =>
@@ -334,8 +336,9 @@ const hasDaysAvailable = (daysAvailable: DayCounts) => Object.values(daysAvailab
         {{ header['text'] }}
       </template>
 
-      <template #item-name="{ name, comments }">
+      <template #item-name="{ name, comments, isOnHoliday }">
         {{ name }}
+        <WarningBadge v-if="isOnHoliday" class="ms-1" label="On holiday" data-testid="on-holiday-label" />
         <div v-if="!columnFilters.comments.value && comments"
              class="ms-0.5 text-xs italic text-neutral-900 dark:text-neutral-200">
           <div>{{ comments }}</div>
@@ -415,8 +418,8 @@ const hasDaysAvailable = (daysAvailable: DayCounts) => Object.values(daysAvailab
         </div>
       </template>
 
-      <template #item-action="{ id, name }">
-        <PButton severity="info" @click="assignVolunteer(id, name)">
+      <template #item-action="{ id, name, isOnHoliday }">
+        <PButton severity="info" @click="assignVolunteer(id, name, isOnHoliday)">
           <span class="iconify mdi--user-add"/>
         </PButton>
       </template>

@@ -9,6 +9,7 @@ import PlaceholderPanel from "./PlaceholderPanel.vue";
 
 const { template } = defineProps<{
   template: App.Data.EmailTemplateData;
+  releasePreview?: App.Data.ShiftAssignmentsReleasedPreviewData | null | undefined;
 }>();
 
 const emit = defineEmits<{
@@ -44,10 +45,10 @@ const submit = () => {
 </script>
 
 <template>
-  <form @submit.prevent="submit">
-    <div class="flex flex-col rounded-lg border std-border bg-panel dark:bg-panel-dark overflow-hidden">
-      <EmailTemplateMeta :template="template" />
+  <form class="flex flex-col gap-6" @submit.prevent="submit">
+    <EmailTemplateMeta :template="template" :release-preview="releasePreview" />
 
+    <div class="flex flex-col rounded-lg border std-border bg-panel dark:bg-panel-dark overflow-hidden">
       <div class="flex border-b std-border" role="tablist">
         <button v-for="tab in mainViewTabs"
                 :key="tab.id"

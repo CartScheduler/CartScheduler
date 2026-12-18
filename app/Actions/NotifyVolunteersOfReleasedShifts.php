@@ -2,10 +2,7 @@
 
 namespace App\Actions;
 
-use App\Enums\NotificationStatus;
-use App\Enums\NotificationType;
 use App\Mail\EmailPlaceholderRegistry;
-use App\Models\ShiftUser;
 use App\Models\User;
 use App\Notifications\ShiftAssignmentsReleasedNotification;
 use Illuminate\Support\Collection;
@@ -15,6 +12,7 @@ readonly class NotifyVolunteersOfReleasedShifts
     public function __construct(
         private GetNewlyReleasedShiftDateRange $getNewlyReleasedShiftDateRange,
         private EmailPlaceholderRegistry $placeholderRegistry,
+        private GetReleasePeriodAssignments $getReleasePeriodAssignments,
     ) {}
 
     /**
@@ -28,15 +26,8 @@ readonly class NotifyVolunteersOfReleasedShifts
             return ['users_notified' => 0, 'assignments_notified' => 0];
         }
 
-        $assignments = ShiftUser::query()
-            ->with('user')
-            ->whereDoesntHave('notificationLogs', fn ($query) => $query
-                ->where('type', NotificationType::ShiftAssignmentsReleased->value)
-                ->whereIn('status', NotificationStatus::active()))
-            ->whereDate('shift_date', '>=', $range['start']->toDateString())
-            ->whereDate('shift_date', '<=', $range['end']->toDateString())
+        $assignments = $this->getReleasePeriodAssignments->notYetEmailed($range['start'], $range['end'])
             ->whereHas('user', fn ($query) => $query->enabled()->whereNotNull('email'))
-            ->orderBy('shift_date')
             ->get();
 
         if ($assignments->isEmpty()) {

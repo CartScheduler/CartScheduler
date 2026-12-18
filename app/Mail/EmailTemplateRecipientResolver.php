@@ -18,7 +18,7 @@ class EmailTemplateRecipientResolver
     private function shiftAssignmentsReleased(): EmailTemplateRecipientData
     {
         return new EmailTemplateRecipientData(
-            summary: 'Each volunteer who was pre-assigned to one or more shifts in the newly released reservation window.',
+            summary: 'Volunteers with shifts in the next Release Period.',
         );
     }
 

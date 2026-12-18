@@ -4,6 +4,7 @@ import EmailTemplateForm from "./Partials/EmailTemplateForm.vue";
 
 defineProps<{
   template: App.Data.EmailTemplateData;
+  releasePreview?: App.Data.ShiftAssignmentsReleasedPreviewData | null;
 }>();
 
 const listRouteAction = () => {
@@ -20,6 +21,7 @@ const listRouteAction = () => {
   </PageHeader>
   <div class="max-w-7xl mx-auto py-10 sm:px-6 lg:px-8">
     <EmailTemplateForm :template="template"
+                       :release-preview="releasePreview"
                        @cancel="listRouteAction" />
   </div>
 </template>
