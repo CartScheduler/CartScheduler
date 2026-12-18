@@ -18,7 +18,8 @@ const { multiple = false, staticPanels = false, hasInitialised = undefined } = d
 
 const isStatic = computed(() => staticPanels);
 
-const expandedPanelIndex = defineModel<ModelValue>({ default: [], required: false });
+// A factory, as for any array default: a bare `[]` would be one array shared by every accordion.
+const expandedPanelIndex = defineModel<ModelValue>({ default: (): ModelValueArray => [], required: false });
 
 const headerRefs = reactive<Map<AllowedModelValues, HTMLElement>>(new Map());
 const isInitialised = ref(false);
