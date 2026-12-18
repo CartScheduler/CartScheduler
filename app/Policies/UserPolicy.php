@@ -4,6 +4,7 @@ namespace App\Policies;
 
 use App\Enums\Role;
 use App\Models\User;
+use App\Settings\GeneralSettings;
 use Illuminate\Auth\Access\HandlesAuthorization;
 
 class UserPolicy
@@ -50,7 +51,7 @@ class UserPolicy
             return false; // cannot delete oneself
         }
 
-        return $user->role === Role::Admin->value;
+        return $user->role === Role::Admin->value && $this->mayManageSettingsUser($user, $model);
     }
 
     public function restore(User $user, User $model): void
@@ -64,7 +65,17 @@ class UserPolicy
             return false; // cannot delete oneself
         }
 
-        return $user->role === Role::Admin->value;
+        return $user->role === Role::Admin->value && $this->mayManageSettingsUser($user, $model);
+    }
+
+    /**
+     * Only a settings user may remove another settings user.
+     */
+    protected function mayManageSettingsUser(User $user, User $model): bool
+    {
+        $settings = app(GeneralSettings::class);
+
+        return ! $settings->isAllowedSettingsUser($model) || $settings->isAllowedSettingsUser($user);
     }
 
     public function import(User $user): bool

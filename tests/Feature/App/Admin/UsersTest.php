@@ -1028,3 +1028,91 @@ test('non admin users cannot change a spouse', function () {
 
     expect($user->fresh()->spouse_id)->toBeNull();
 });
+
+/**
+ * The edit form's payload for a user, unchanged.
+ *
+ * @return array<string, mixed>
+ */
+function userEditPayload(User $user): array
+{
+    return [
+        'id' => $user->id,
+        'name' => $user->name,
+        'email' => $user->email,
+        'mobile_phone' => $user->mobile_phone,
+        'role' => $user->role,
+        'gender' => $user->gender,
+        'year_of_birth' => $user->year_of_birth,
+        'appointment' => $user->appointment,
+        'serving_as' => $user->serving_as,
+        'marital_status' => $user->marital_status,
+        'responsible_brother' => $user->responsible_brother,
+        'is_unrestricted' => (bool) $user->is_unrestricted,
+        'is_enabled' => (bool) $user->is_enabled,
+    ];
+}
+
+test('an admin who is not a settings user cannot change a settings user\'s sign-in email or access', function (string $field, mixed $value) {
+    $settingsUser = User::factory()->enabled()->adminRoleUser()->create(['email' => 'settings@example.com']);
+    $admin = User::factory()->enabled()->adminRoleUser()->create();
+    GeneralSettings::fake(['allowedSettingsUsers' => [$settingsUser->id]]);
+
+    $this->actingAs($admin)
+        ->putJson("/admin/users/$settingsUser->id", [...userEditPayload($settingsUser), $field => $value])
+        ->assertInvalid([$field => 'Only a settings user can change this for a settings user.']);
+
+    $this->assertDatabaseHas('users', [
+        'id' => $settingsUser->id,
+        'email' => 'settings@example.com',
+        'role' => Role::Admin->value,
+        'is_enabled' => true,
+        'is_unrestricted' => true,
+    ]);
+})->with([
+    'email' => ['email', 'attacker@example.com'],
+    'role' => ['role', Role::User->value],
+    'enabled' => ['is_enabled', false],
+    'unrestricted' => ['is_unrestricted', false],
+]);
+
+test('an admin who is not a settings user can still edit a settings user\'s other details', function () {
+    $settingsUser = User::factory()->enabled()->adminRoleUser()->create(['email' => 'Settings@Example.com']);
+    $admin = User::factory()->enabled()->adminRoleUser()->create();
+    GeneralSettings::fake(['allowedSettingsUsers' => [$settingsUser->id]]);
+
+    $this->actingAs($admin)
+        ->putJson("/admin/users/$settingsUser->id", [...userEditPayload($settingsUser), 'name' => 'New Name'])
+        ->assertRedirect("/admin/users/$settingsUser->id/edit");
+
+    expect($settingsUser->fresh()->name)->toBe('New Name');
+});
+
+test('a settings user can change another settings user\'s sign-in email', function () {
+    $settingsUser = User::factory()->enabled()->adminRoleUser()->create();
+    $admin = User::factory()->enabled()->adminRoleUser()->create();
+    GeneralSettings::fake(['allowedSettingsUsers' => [$settingsUser->id, $admin->id]]);
+
+    $this->actingAs($admin)
+        ->putJson("/admin/users/$settingsUser->id", [...userEditPayload($settingsUser), 'email' => 'new@example.com'])
+        ->assertRedirect("/admin/users/$settingsUser->id/edit");
+
+    expect($settingsUser->fresh()->email)->toBe('new@example.com');
+});
+
+test('only a settings user can delete a settings user', function () {
+    $settingsUser = User::factory()->enabled()->adminRoleUser()->create();
+    $otherSettingsUser = User::factory()->enabled()->adminRoleUser()->create();
+    $admin = User::factory()->enabled()->adminRoleUser()->create();
+    GeneralSettings::fake(['allowedSettingsUsers' => [$settingsUser->id, $otherSettingsUser->id]]);
+
+    $this->actingAs($admin)
+        ->deleteJson("/admin/users/$settingsUser->id")
+        ->assertForbidden();
+    $this->assertModelExists($settingsUser);
+
+    $this->actingAs($otherSettingsUser)
+        ->deleteJson("/admin/users/$settingsUser->id")
+        ->assertRedirect();
+    $this->assertModelMissing($settingsUser);
+});

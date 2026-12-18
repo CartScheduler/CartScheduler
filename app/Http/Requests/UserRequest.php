@@ -3,7 +3,10 @@
 namespace App\Http\Requests;
 
 use App\Actions\GetUserValidationUtils;
+use App\Models\User;
+use App\Settings\GeneralSettings;
 use Illuminate\Contracts\Container\BindingResolutionException;
+use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -60,7 +63,41 @@ class UserRequest extends FormRequest
     {
         return [
             (app()->make(GetUserValidationUtils::class))->extraValidation($this->isPrecognitive()),
+            $this->protectSettingsUserAccess(...),
         ];
+    }
+
+    /**
+     * A settings user's sign-in email and access can only be changed by another settings user. Otherwise a regular
+     * admin could change the email to one they control and reset the password, or remove the user's access.
+     */
+    protected function protectSettingsUserAccess(Validator $validator): void
+    {
+        $editedUser = $this->route('user');
+        $settings = app(GeneralSettings::class);
+
+        if (! $editedUser instanceof User
+            || ! $settings->isAllowedSettingsUser($editedUser)
+            || $settings->isAllowedSettingsUser($this->user())) {
+            return;
+        }
+
+        $current = [
+            'email' => strtolower((string) $editedUser->email),
+            'role' => $editedUser->role,
+            'is_enabled' => (bool) $editedUser->is_enabled,
+            'is_unrestricted' => (bool) $editedUser->is_unrestricted,
+        ];
+
+        foreach ($current as $field => $currentValue) {
+            if (! $this->has($field)) {
+                continue;
+            }
+            $newValue = is_bool($currentValue) ? $this->boolean($field) : (string) $this->input($field);
+            if ($newValue !== $currentValue) {
+                $validator->errors()->add($field, 'Only a settings user can change this for a settings user.');
+            }
+        }
     }
 
     public function messages(): array
