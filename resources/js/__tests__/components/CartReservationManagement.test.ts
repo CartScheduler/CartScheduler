@@ -12,14 +12,13 @@ const toast = vi.hoisted(() => ({
 }));
 
 const routerReload = vi.hoisted(() => vi.fn());
-const routerReplace = vi.hoisted(() => vi.fn());
 const pageProps = vi.hoisted(() => ({
   shiftAvailability: { timezone: "Australia/Melbourne" },
   enableUserAvailability: true as boolean | undefined,
 }));
 
 vi.mock("@inertiajs/vue3", () => ({
-  router: { reload: routerReload, replace: routerReplace },
+  router: { reload: routerReload },
   usePage: () => ({ props: pageProps }),
 }));
 
@@ -81,8 +80,17 @@ const shiftsPayload = () => ({
   maxDateReservation: "2030-01-01",
 });
 
+/** The date each calendar was given when it mounted: PrimeVue shows that month and keeps showing it. */
+const datesThePickerMountedWith: Date[] = [];
+
 const stubs = {
-  DatePicker: { template: "<div data-testid='date-picker' />" },
+  DatePicker: {
+    props: ["date"],
+    setup: (props: Record<string, unknown>) => {
+      datesThePickerMountedWith.push(props["date"] as Date);
+    },
+    template: "<div data-testid='date-picker' />",
+  },
   ComponentSpinner: { template: "<div><slot /></div>" },
   Accordion: { template: "<div><slot /></div>" },
   AccordionPanel: { template: "<div><slot name='title' /><slot /></div>" },
@@ -111,8 +119,9 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 /** Lets queued promise callbacks run without leaning on timers. */
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-const renderManagement = async () => {
+const renderManagement = async (props: { openOnDate?: string | null } = {}) => {
   const utils = render(CartReservationManagement, {
+    props,
     global: { directives: { tooltip: () => {} }, stubs },
   });
 
@@ -245,50 +254,53 @@ describe("CartReservationManagement: assigning a volunteer", () => {
 describe("CartReservationManagement: opening on a date", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    datesThePickerMountedWith.length = 0;
   });
 
   afterEach(() => {
     vi.useRealTimers();
-    window.history.replaceState(null, "", "/");
   });
 
-  it("loads the date in the ?date= parameter, then removes the parameter from the URL", async () => {
-    window.history.replaceState(null, "", "/admin?date=2030-05-10&tab=x");
+  it("opens on the requested date, which the calendar starts on, and fetches it once", async () => {
+    await renderManagement({ openOnDate: "2030-05-10" });
 
-    await renderManagement();
-
-    expect(route).toHaveBeenCalledWith("admin.assigned-shifts", "2030-05-10");
     expect(route).toHaveBeenCalledTimes(1);
-    expect(routerReplace).toHaveBeenCalledWith(expect.objectContaining({ url: "/admin?tab=x", preserveState: true }));
+    expect(route).toHaveBeenCalledWith("admin.assigned-shifts", "2030-05-10");
+    // Set before the calendar mounts, so it shows May 2030 rather than snapping back to this month.
+    expect(datesThePickerMountedWith).toHaveLength(1);
+    expect(datesThePickerMountedWith[0]).toEqual(new Date(2030, 4, 10, 12));
   });
 
-  it("still loads the shifts when the ?date= parameter is today", async () => {
-    // The date watcher ignores a change to the same day, so this case needs the direct fetch.
+  it("fetches once when the requested date is today", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2030, 4, 10, 9));
-    window.history.replaceState(null, "", "/admin?date=2030-05-10");
 
-    await renderManagement();
+    await renderManagement({ openOnDate: "2030-05-10" });
 
     expect(route).toHaveBeenCalledTimes(1);
     expect(route).toHaveBeenCalledWith("admin.assigned-shifts", "2030-05-10");
   });
 
-  it("loads today when the parameter is not a date, and removes it", async () => {
-    window.history.replaceState(null, "", "/admin?date=not-a-date");
+  it("opens on today when the requested date cannot be read", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2030, 4, 10, 9));
 
-    await renderManagement();
+    await renderManagement({ openOnDate: "not-a-date" });
 
     expect(route).toHaveBeenCalledTimes(1);
-    expect(route).not.toHaveBeenCalledWith("admin.assigned-shifts", "not-a-date");
-    expect(routerReplace).toHaveBeenCalledWith(expect.objectContaining({ url: "/admin" }));
+    expect(route).toHaveBeenCalledWith("admin.assigned-shifts", "2030-05-10");
   });
 
-  it("leaves the URL alone when there is no ?date= parameter", async () => {
+  it("opens on today without a requested date, and never touches the URL or history", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2030, 4, 10, 9));
+    const historyLength = window.history.length;
+
     await renderManagement();
 
     expect(route).toHaveBeenCalledTimes(1);
-    expect(routerReplace).not.toHaveBeenCalled();
+    expect(route).toHaveBeenCalledWith("admin.assigned-shifts", "2030-05-10");
+    expect(window.history.length).toBe(historyLength);
   });
 });
 

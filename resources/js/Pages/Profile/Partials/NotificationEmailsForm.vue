@@ -15,28 +15,34 @@ const isSaving = ref(false);
 
 /**
  * Saved as soon as it is flipped, like the display preferences, so the toast is
- * the confirmation a Save button would otherwise give. A failed save puts the
- * switch back, so it never shows a choice that was not stored.
+ * the confirmation a Save button would otherwise give. Anything short of a
+ * successful save puts the switch back, so it never shows a choice that was not
+ * stored. That is checked in onFinish: Inertia calls onError only for validation
+ * errors, not for an expired session, a server error or a lost connection.
  */
 const onToggled = (receives: boolean) => {
   isOn.value = receives;
   isSaving.value = true;
+  let wasSaved = false;
 
   router.put(route("update.user.notification-emails"), { receives_notification_emails: receives }, {
     preserveScroll: true,
     preserveState: true,
-    onSuccess: () => toast.success(
-      receives
-        ? "You will be emailed about your shifts again."
-        : "You won't be emailed about your shifts. Account emails, such as password resets, still come through.",
-      "Saved",
-    ),
-    onError: () => {
-      isOn.value = !receives;
-      toast.error("Your email setting could not be saved. Please try again.");
+    onSuccess: () => {
+      wasSaved = true;
+      toast.success(
+        receives
+          ? "You will be emailed about your shifts again."
+          : "You won't be emailed about your shifts. Account emails, such as password resets, still come through.",
+        "Saved",
+      );
     },
     onFinish: () => {
       isSaving.value = false;
+      if (!wasSaved) {
+        isOn.value = !receives;
+        toast.error("Your email setting could not be saved. Please try again.");
+      }
     },
   });
 };

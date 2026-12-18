@@ -488,6 +488,29 @@ test('a volunteer who turns notification emails back on is not sent the ones the
             && str_contains($mail->shifts->first()['date'], '21 February 2023'));
 });
 
+test('running the send again over the same Release Period neither skips an opted out volunteer twice nor emails them after they opt back in', function () {
+    Notification::fake();
+    $this->setConfig(1, DBPeriod::Week, false, 'MON', '12:30');
+
+    $user = User::factory()->userRoleUser()->enabled()->notificationEmailsOff()->create();
+    $shift = Shift::factory()->everyDay9am()->for(Location::factory())->create();
+    $user->attachShiftOnDate($shift, '2023-02-14', $user, AssignmentSource::SelfBooked);
+
+    $this->travelTo('2023-02-06 12:30:01');
+    app(NotifyVolunteersOfReleasedShifts::class)->execute();
+
+    $this->travelTo('2023-02-08 10:00:00');
+    app(NotifyVolunteersOfReleasedShifts::class)->execute(force: true);
+    expect(NotificationLog::query()->whereMorphedTo('notifiable', $user)->count())->toBe(1);
+
+    $user->update(['receives_notification_emails' => true]);
+
+    expect(app(NotifyVolunteersOfReleasedShifts::class)->execute(force: true))
+        ->toBe(['users_notified' => 0, 'assignments_notified' => 0]);
+    expect(releasedMails())->toBeEmpty()
+        ->and(NotificationLog::query()->whereMorphedTo('notifiable', $user)->count())->toBe(1);
+});
+
 function releasedMails(): Collection
 {
     return collect(Notification::sentNotifications())

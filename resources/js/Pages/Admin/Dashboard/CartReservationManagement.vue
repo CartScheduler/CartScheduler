@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { router, usePage } from "@inertiajs/vue3";
 import axios, { isAxiosError } from "axios";
-import { format, isSameDay, parse, setHours } from "date-fns";
+import { format, parse, setHours } from "date-fns";
 import { useConfirm } from "primevue";
 import { computed, onMounted, reactive, ref } from "vue";
 import useLocationFilter from "@/Composables/useLocationFilter";
@@ -13,10 +13,23 @@ import type { Ref } from "vue";
 import type { Location, Shift } from "@/Composables/useLocationFilter";
 import type { Selection } from "@/Pages/Admin/Dashboard/MoveUserField.vue";
 
+const { openOnDate = null } = defineProps<{
+  /** The day to open on (YYYY-MM-DD), from `?date=` on the dashboard URL; the server has already checked it. */
+  openOnDate?: string | null;
+}>();
+
 const toast = useToast();
 const confirm = useConfirm();
 
 const timezone = computed<string>(() => usePage().props.shiftAvailability.timezone);
+
+const parseOpenOnDate = (value: string | null): Date | undefined => {
+  if (!value) {
+    return undefined;
+  }
+  const parsedDate = parse(value, "yyyy-MM-dd", new Date());
+  return Number.isNaN(parsedDate.getTime()) ? undefined : setHours(parsedDate, 12);
+};
 
 const {
   date,
@@ -26,7 +39,7 @@ const {
   freeShifts,
   serverDates,
   getShifts,
-} = useLocationFilter(timezone as Ref<string>, true);
+} = useLocationFilter(timezone as Ref<string>, true, parseOpenOnDate(openOnDate));
 
 /**
  * Assigning, moving or removing a volunteer can open or close an Assignment issue. Those changes go through axios,
@@ -299,35 +312,8 @@ const locationClasses = (location: Location) => location.freeShifts
 
 const accordionExpandIndex = ref<number | undefined>(undefined);
 
-/**
- * `?date=YYYY-MM-DD` opens the dashboard on that day, e.g. from the Assignment issues page. The parameter is then
- * removed from the URL, so a refresh after picking another day does not jump back to it.
- *
- * Returns true when the date changed. The date watcher then does the fetch; it skips a change to the same day,
- * so a requested date of today still needs the direct fetch.
- */
-const applyRequestedDate = (): boolean => {
-  const url = new URL(window.location.href);
-  const requestedDate = url.searchParams.get("date");
-  if (!requestedDate) {
-    return false;
-  }
-
-  url.searchParams.delete("date");
-  router.replace({ url: url.pathname + url.search + url.hash, preserveState: true, preserveScroll: true });
-
-  const parsedDate = parse(requestedDate, "yyyy-MM-dd", new Date());
-  if (Number.isNaN(parsedDate.getTime()) || isSameDay(parsedDate, date.value)) {
-    return false;
-  }
-  date.value = setHours(parsedDate, 12);
-  return true;
-};
-
 onMounted(() => {
-  if (!applyRequestedDate()) {
-    void getShifts();
-  }
+  void getShifts();
 });
 </script>
 

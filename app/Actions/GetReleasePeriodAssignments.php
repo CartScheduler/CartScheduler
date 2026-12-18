@@ -5,6 +5,7 @@ namespace App\Actions;
 use App\Enums\NotificationStatus;
 use App\Enums\NotificationType;
 use App\Models\ShiftUser;
+use App\Notifications\NotificationLogger;
 use App\Settings\GeneralSettings;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -19,14 +20,16 @@ readonly class GetReleasePeriodAssignments
     public function __construct(private GeneralSettings $settings) {}
 
     /**
-     * Assignments not yet emailed: the ones the next send will cover.
+     * Assignments not yet emailed: the ones the next send will cover. An Assignment skipped because its volunteer
+     * had turned off Notification emails counts as dealt with, so it is not skipped again on every later run, and is
+     * not emailed if they turn them back on.
      *
      * @return Builder<ShiftUser>
      */
     public function notYetEmailed(Carbon $start, Carbon $end): Builder
     {
         return $this->inPeriod($start, $end)
-            ->whereDoesntHave('notificationLogs', $this->activeReleasedEmail(...))
+            ->whereDoesntHave('notificationLogs', $this->releasedEmailDealtWith(...))
             ->when($this->holidaysApply(), fn (Builder $query) => $query->notDuringOwnHoliday());
     }
 
@@ -39,7 +42,7 @@ readonly class GetReleasePeriodAssignments
     public function onHoliday(Carbon $start, Carbon $end): Builder
     {
         return $this->inPeriod($start, $end)
-            ->whereDoesntHave('notificationLogs', $this->activeReleasedEmail(...))
+            ->whereDoesntHave('notificationLogs', $this->releasedEmailDealtWith(...))
             ->when(
                 $this->holidaysApply(),
                 fn (Builder $query) => $query->duringOwnHoliday(),
@@ -82,5 +85,18 @@ readonly class GetReleasePeriodAssignments
     {
         $query->where('type', NotificationType::ShiftAssignmentsReleased->value)
             ->whereIn('status', NotificationStatus::active());
+    }
+
+    /**
+     * Emailed (or on its way), or skipped because the volunteer had turned off Notification emails.
+     */
+    private function releasedEmailDealtWith(Builder $query): void
+    {
+        $query->where('type', NotificationType::ShiftAssignmentsReleased->value)
+            ->where(fn (Builder $query) => $query
+                ->whereIn('status', NotificationStatus::active())
+                ->orWhere(fn (Builder $query) => $query
+                    ->where('status', NotificationStatus::Skipped)
+                    ->where('error', NotificationLogger::TURNED_OFF_NOTIFICATION_EMAILS)));
     }
 }
