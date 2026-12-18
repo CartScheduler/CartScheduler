@@ -109,6 +109,7 @@ class UserRequest extends FormRequest
             'mobile_phone.min' => $formatMsg,
             'mobile_phone.max' => $formatMsg,
             'spouse_id.unique' => "The 'spouse' has already been attached to another user",
+            'name.not_regex' => 'The name must be on one line.',
         ];
     }
 }

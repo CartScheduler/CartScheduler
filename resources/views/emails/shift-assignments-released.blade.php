@@ -19,7 +19,7 @@ We’re pleased to inform you that you have been assigned to the following SMPW 
 
 <ul>
 @forelse ($shift['other_volunteers'] as $volunteer)
-<li>{{ $volunteer['name'] }}@if ($volunteer['mobile_phone']) — {{ $volunteer['mobile_phone'] }}@endif</li>
+<li>{{ \App\Mail\MarkdownText::escape($volunteer['name']) }}@if ($volunteer['mobile_phone']) — {{ \App\Mail\MarkdownText::escape($volunteer['mobile_phone']) }}@endif</li>
 @empty
 <li>None</li>
 @endforelse

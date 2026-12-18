@@ -78,11 +78,22 @@ class GetUserValidationUtils
         }
     }
 
+    /**
+     * A name is one line of text. Line breaks and other control characters are refused: a name is shown in other
+     * volunteers' emails, where a blank line would end the surrounding HTML and let the rest be read as Markdown.
+     *
+     * @return array<int, string>
+     */
+    public static function nameRules(): array
+    {
+        return ['required', 'string', 'max:255', 'not_regex:/\p{Cc}/u'];
+    }
+
     public function rules(): array
     {
         return [
             'id' => ['sometimes', 'integer'],
-            'name' => ['required', 'string', 'max:255'],
+            'name' => self::nameRules(),
             'email' => ['required', 'email', 'max:255'],
             'role' => ['required', 'string', Rule::enum(Role::class)],
             'gender' => ['required', 'string', 'in:male,female'],

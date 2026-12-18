@@ -1116,3 +1116,16 @@ test('only a settings user can delete a settings user', function () {
         ->assertRedirect();
     $this->assertModelMissing($settingsUser);
 });
+
+test('a name must be on one line', function (string $name) {
+    $admin = User::factory()->enabled()->adminRoleUser()->create();
+    $user = User::factory()->enabled()->create();
+
+    $this->actingAs($admin)
+        ->putJson("/admin/users/$user->id", [...userEditPayload($user), 'name' => $name])
+        ->assertInvalid(['name' => 'The name must be on one line.']);
+})->with([
+    'a line break' => ["Bob\n\n[click](https://evil.test)"],
+    'a carriage return' => ["Bob\rSmith"],
+    'a tab' => ["Bob\tSmith"],
+]);
