@@ -67,6 +67,7 @@ readonly class ToggleShiftReservationControllerRules
                         return;
                     }
 
+                    $this->isShiftRunningOnDate($shiftDate, $data['shift'], $fail);
                     $this->isOverlappingShift($user, $shiftDate, $data['shift'], $isAdmin, $fail);
                     $this->isUserAllowedToReserveShifts($user, $shiftDate, $data['shift'], $fail);
                     $this->isUserActive($user, $data, $fail);
@@ -226,6 +227,23 @@ readonly class ToggleShiftReservationControllerRules
 
         if ($isOnHoliday) {
             $fail("Sorry, you're on holiday on this date. If your holiday has changed, update it on your availability page first.");
+        }
+    }
+
+    /**
+     * A shift only runs between its available_from and available_to dates. The calendar hides it on other dates, so
+     * this stops a booking sent for one directly.
+     */
+    private function isShiftRunningOnDate(CarbonImmutable $shiftDate, int $shiftId, Closure $fail): void
+    {
+        $shift = Shift::find($shiftId);
+        $date = $shiftDate->toDateString();
+
+        $availableFrom = $shift?->available_from ? Carbon::parse($shift->available_from)->toDateString() : null;
+        $availableTo = $shift?->available_to ? Carbon::parse($shift->available_to)->toDateString() : null;
+
+        if (($availableFrom && $availableFrom > $date) || ($availableTo && $availableTo < $date)) {
+            $fail('This shift does not run on that date.');
         }
     }
 
