@@ -100,7 +100,8 @@ const ariaSort = (column: SortColumn) => {
   <div class="bg-panel dark:bg-panel-dark border border-neutral-300/75 dark:border-neutral-800 sm:rounded-lg sm:p-6">
     <p class="text-sm text-gray-600 dark:text-gray-400">
       Volunteers who are assigned to a shift they can no longer do. Assign a replacement on the dashboard;
-      an issue leaves this list once the volunteer is moved or removed, or their holiday changes.
+      an issue leaves this list once the volunteer is removed from the shift, or their holiday changes.
+      Moving them to another shift on the same day does not clear it.
     </p>
 
     <p v-if="issues.length === 0" class="mt-6 font-medium" data-testid="no-issues">No assignment issues.</p>
