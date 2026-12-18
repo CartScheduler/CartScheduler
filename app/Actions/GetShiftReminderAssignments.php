@@ -71,9 +71,7 @@ readonly class GetShiftReminderAssignments
             ->with('user')
             ->whereDate('shift_date', '>=', $start->toDateString())
             ->whereDate('shift_date', '<=', $end->toDateString())
-            ->whereHas('shift', fn (Builder $shifts) => ShiftUser::whereShiftRunsOnAssignmentDate($shifts)
-                ->where('is_enabled', true)
-                ->whereHas('location', fn (Builder $locations) => $locations->where('is_enabled', true)))
+            ->onShiftThatRuns()
             ->orderBy('shift_date');
     }
 

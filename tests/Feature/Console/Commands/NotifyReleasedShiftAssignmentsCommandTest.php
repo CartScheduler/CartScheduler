@@ -511,6 +511,43 @@ test('running the send again over the same Release Period neither skips an opted
         ->and(NotificationLog::query()->whereMorphedTo('notifiable', $user)->count())->toBe(1);
 });
 
+test('assignments on shifts that will not happen are left out of the email', function () {
+    Notification::fake();
+    $this->setConfig(1, DBPeriod::Week, false, 'MON', '12:30');
+
+    $user = User::factory()->userRoleUser()->enabled()->create();
+    $running = Shift::factory()->everyDay9am()->for(Location::factory())->create();
+    $turnedOff = Shift::factory()->everyDay9am()->for(Location::factory())->create(['is_enabled' => false]);
+    $atTurnedOffLocation = Shift::factory()->everyDay9am()->for(Location::factory()->state(['is_enabled' => false]))->create();
+    $ended = Shift::factory()->everyDay9am()->for(Location::factory())->create(['available_to' => '2023-02-13 23:59:59']);
+    $notYetStarted = Shift::factory()->everyDay9am()->for(Location::factory())->create(['available_from' => '2023-02-15 00:00:00']);
+    $notOnTuesdays = Shift::factory()->everyDay9am()->for(Location::factory())->create(['day_tuesday' => false]);
+    foreach ([$running, $turnedOff, $atTurnedOffLocation, $ended, $notYetStarted, $notOnTuesdays] as $shift) {
+        $user->attachShiftOnDate($shift, '2023-02-14', $user, AssignmentSource::SelfBooked);
+    }
+
+    $this->travelTo('2023-02-06 12:30:01');
+
+    expect(app(NotifyVolunteersOfReleasedShifts::class)->execute())
+        ->toBe(['users_notified' => 1, 'assignments_notified' => 1]);
+    expect(releasedMails()->sole()->shifts)->toHaveCount(1);
+});
+
+test('a volunteer whose only assignments are on shifts that will not happen is not emailed', function () {
+    Notification::fake();
+    $this->setConfig(1, DBPeriod::Week, false, 'MON', '12:30');
+
+    $user = User::factory()->userRoleUser()->enabled()->create();
+    $notOnTuesdays = Shift::factory()->everyDay9am()->for(Location::factory())->create(['day_tuesday' => false]);
+    $user->attachShiftOnDate($notOnTuesdays, '2023-02-14', $user, AssignmentSource::SelfBooked);
+
+    $this->travelTo('2023-02-06 12:30:01');
+
+    expect(app(NotifyVolunteersOfReleasedShifts::class)->execute())
+        ->toBe(['users_notified' => 0, 'assignments_notified' => 0]);
+    Notification::assertNothingSent();
+});
+
 function releasedMails(): Collection
 {
     return collect(Notification::sentNotifications())

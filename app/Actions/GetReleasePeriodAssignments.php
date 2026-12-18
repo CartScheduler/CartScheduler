@@ -61,6 +61,9 @@ readonly class GetReleasePeriodAssignments
     }
 
     /**
+     * Assignments in the Release Period on shifts that run: an Assignment is kept when its shift or location is turned
+     * off, or the shift's dates or weekdays change, and no one should be told about a shift that will not happen.
+     *
      * @return Builder<ShiftUser>
      */
     private function inPeriod(Carbon $start, Carbon $end): Builder
@@ -69,6 +72,7 @@ readonly class GetReleasePeriodAssignments
             ->with('user')
             ->whereDate('shift_date', '>=', $start->toDateString())
             ->whereDate('shift_date', '<=', $end->toDateString())
+            ->onShiftThatRuns()
             ->orderBy('shift_date');
     }
 

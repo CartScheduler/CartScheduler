@@ -204,3 +204,17 @@ test('an opted out volunteer is listed as on holiday for shifts during their hol
         ->and(collect($preview->opted_out)->pluck('name')->all())->toBe(['Hana Holiday'])
         ->and($preview->opted_out[0]->assignment_count)->toBe(1);
 });
+
+test('assignments on shifts that will not happen are not counted in the preview', function () {
+    $volunteer = User::factory()->userRoleUser()->enabled()->create(['name' => 'Rita Runs']);
+    $notOnTuesdays = Shift::factory()->everyDay9am()->for(Location::factory())->create(['day_tuesday' => false]);
+    $turnedOff = Shift::factory()->everyDay9am()->for(Location::factory())->create(['is_enabled' => false]);
+    $volunteer->attachShiftOnDate($this->shift, '2023-02-14', $volunteer, AssignmentSource::SelfBooked);
+    $volunteer->attachShiftOnDate($notOnTuesdays, '2023-02-14', $volunteer, AssignmentSource::SelfBooked);
+    $volunteer->attachShiftOnDate($turnedOff, '2023-02-15', $volunteer, AssignmentSource::SelfBooked);
+
+    $preview = app(PreviewShiftAssignmentsReleased::class)->execute();
+
+    expect(collect($preview->recipients)->pluck('name')->all())->toBe(['Rita Runs'])
+        ->and($preview->recipients[0]->assignment_count)->toBe(1);
+});
