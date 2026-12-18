@@ -23,9 +23,12 @@ class ToggleShiftReservationController extends Controller
             return ErrorApiResource::create('You do not have permission to do this', ErrorApiResource::CODE_NOT_ALLOWED, 422);
         }
 
-        $data = $request->validate($this->toggleShiftReservationControllerRules->execute($user, $request->all()));
-
-        $status = $this->toggleUserOntoShift->execute($user, $data, $user, AssignmentSource::SelfBooked);
+        $status = $this->toggleUserOntoShift->execute(
+            $user,
+            fn () => $request->validate($this->toggleShiftReservationControllerRules->execute($user, $request->all())),
+            $user,
+            AssignmentSource::SelfBooked,
+        );
 
         return match ($status) {
             ToggleReservationStatus::RESERVATION_MADE => response('Reservation made', 200),

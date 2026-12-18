@@ -28,10 +28,12 @@ class ToggleUserOntoShiftReservationController extends Controller
         ]);
         $user = User::findOrFail($request->integer('user'));
 
-        $rules = $this->toggleShiftReservationControllerRules->execute($user, $request->all(), true);
-
-        $data = $request->validate($rules);
-        $status = $this->toggleUserOntoShift->execute($user, $data, $request->user(), AssignmentSource::Admin);
+        $status = $this->toggleUserOntoShift->execute(
+            $user,
+            fn () => $request->validate($this->toggleShiftReservationControllerRules->execute($user, $request->all(), true)),
+            $request->user(),
+            AssignmentSource::Admin,
+        );
 
         return match ($status) {
             ToggleReservationStatus::RESERVATION_MADE => response('Reservation made', 200),
