@@ -93,3 +93,50 @@ test('invalid hashed email fails properly', function () {
         ])
         ->assertNotFound();
 });
+
+test('a new password follows the same rules as the other password forms', function () {
+    $user = User::factory()->enabled()->state(['password' => null])->create();
+
+    $this->post('/set-password', [
+        'password_confirmation' => 'ab',
+        'password' => 'ab',
+        'token' => Password::createToken($user),
+        'email' => $user->email,
+    ])->assertInvalid(['password']);
+
+    expect($user->fresh()->password)->toBeNull();
+});
+
+test('an unknown email gets the same answer as a wrong token, so accounts cannot be found this way', function () {
+    $this->withoutExceptionHandling([NotFoundHttpException::class])
+        ->post('/set-password', [
+            'password_confirmation' => 'password',
+            'password' => 'password',
+            'token' => 'any-token',
+            'email' => 'nobody@example.com',
+        ])
+        ->assertNotFound();
+});
+
+test('setting a password is rate limited', function () {
+    $attempt = fn () => $this->post('/set-password', [
+        'password_confirmation' => 'password',
+        'password' => 'password',
+        'token' => 'any-token',
+        'email' => 'nobody@example.com',
+    ]);
+
+    foreach (range(1, 6) as $ignored) {
+        $attempt()->assertNotFound();
+    }
+    $attempt()->assertTooManyRequests();
+});
+
+test('an existing user with a password shorter than the rules allow can still log in', function () {
+    $user = User::factory()->enabled()->create(['password' => Hash::make('a')]);
+
+    $this->post('/login', ['email' => $user->email, 'password' => 'a'])
+        ->assertRedirect();
+
+    $this->assertAuthenticatedAs($user);
+});

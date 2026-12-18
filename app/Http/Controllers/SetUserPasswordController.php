@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Fortify\PasswordValidationRules;
 use App\Models\User;
 use Illuminate\Auth\Events\PasswordReset;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -21,6 +21,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class SetUserPasswordController extends Controller
 {
+    use PasswordValidationRules;
+
     /**
      * @throws HttpException
      * @throws NotFoundHttpException
@@ -48,7 +50,6 @@ class SetUserPasswordController extends Controller
     /**
      * @throws HttpException
      * @throws NotFoundHttpException
-     * @throws ModelNotFoundException
      * @throws ValidationException
      */
     public function update(Request $request): RedirectResponse
@@ -57,9 +58,11 @@ class SetUserPasswordController extends Controller
             request: $request,
             rules: [
                 'password_confirmation' => ['required'],
-                'password' => ['required', 'confirmed'],
+                'password' => $this->passwordRules(),
                 'token' => ['required', 'string'],
-                'email' => ['required', 'email', 'exists:users,email'],
+                // Not checked against the users table: an unknown email gets the same answer as a wrong token, so
+                // this form cannot be used to find out who has an account.
+                'email' => ['required', 'email'],
             ],
             messages: [
                 'token.required' => config('cart-scheduler.set_password_generic_error_message').'(100)',
@@ -67,9 +70,9 @@ class SetUserPasswordController extends Controller
             ]
         );
 
-        $user = User::where('email', '=', $data['email'])->firstOrFail();
+        $user = User::where('email', '=', $data['email'])->first();
 
-        abort_unless(Password::tokenExists($user, $data['token']), SymfonyResponse::HTTP_NOT_FOUND);
+        abort_unless($user && Password::tokenExists($user, $data['token']), SymfonyResponse::HTTP_NOT_FOUND);
 
         $status = Password::reset(
             credentials: $request->only('email', 'password', 'password_confirmation', 'token'),
