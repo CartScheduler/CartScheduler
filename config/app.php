@@ -54,6 +54,19 @@ return [
 
     'url' => env('APP_URL', 'http://localhost'),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Force HTTPS
+    |--------------------------------------------------------------------------
+    |
+    | Set FORCE_HTTPS when the site is served over HTTPS but PHP sees plain
+    | HTTP, as behind a proxy that ends TLS. Links, including those in emails,
+    | then use https://, and the session cookie is only sent over HTTPS.
+    |
+    */
+
+    'is_https' => (bool) env('FORCE_HTTPS', false),
+
     'frontend_url' => env('FRONTEND_URL', 'http://localhost:3000'),
 
     'asset_url' => env('ASSET_URL'),
