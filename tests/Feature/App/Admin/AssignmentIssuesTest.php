@@ -88,6 +88,41 @@ test('past assignments, disabled volunteers, shifts and locations are ignored', 
     expect(app(GetHolidayAssignmentIssues::class)->count())->toBe(1);
 });
 
+test('assignments on a day the shift does not run are ignored, as the dashboard does not show them', function () {
+    $volunteer = User::factory()->enabled()->create();
+    UserVacation::factory()->for($volunteer)->create(['start_date' => '2023-01-09', 'end_date' => '2023-01-15']);
+
+    // 2023-01-10 is a Tuesday.
+    $weekdaysOnly = Shift::factory()->everyDay9am()->create(['location_id' => $this->location->id, 'day_tuesday' => false]);
+    $weekdaysOnly->attachUserOnDate($volunteer, '2023-01-10', $this->admin, AssignmentSource::Admin);
+
+    $notYetAvailable = Shift::factory()->everyDay9am()->create(['location_id' => $this->location->id, 'available_from' => '2023-01-12']);
+    $notYetAvailable->attachUserOnDate($volunteer, '2023-01-11', $this->admin, AssignmentSource::Admin);
+
+    $noLongerAvailable = Shift::factory()->everyDay9am()->create(['location_id' => $this->location->id, 'available_to' => '2023-01-11']);
+    $noLongerAvailable->attachUserOnDate($volunteer, '2023-01-12', $this->admin, AssignmentSource::Admin);
+
+    expect(app(GetHolidayAssignmentIssues::class)->count())->toBe(0);
+});
+
+test('the first and last available days of a shift both count', function () {
+    $volunteer = User::factory()->enabled()->create();
+    UserVacation::factory()->for($volunteer)->create(['start_date' => '2023-01-09', 'end_date' => '2023-01-15']);
+    $limitedShift = Shift::factory()->everyDay9am()->create([
+        'location_id' => $this->location->id,
+        'available_from' => '2023-01-10',
+        'available_to' => '2023-01-12',
+    ]);
+    $limitedShift->attachUserOnDate($volunteer, '2023-01-10', $this->admin, AssignmentSource::Admin);
+    $limitedShift->attachUserOnDate($volunteer, '2023-01-12', $this->admin, AssignmentSource::Admin);
+
+    $issueDates = app(GetHolidayAssignmentIssues::class)->execute()
+        ->map(fn (ShiftUser $issue) => Carbon\Carbon::parse($issue->shift_date)->toDateString())
+        ->all();
+
+    expect($issueDates)->toBe(['2023-01-10', '2023-01-12']);
+});
+
 test('an issue disappears when the holiday is removed', function () {
     $volunteer = User::factory()->enabled()->create();
     $this->shift->attachUserOnDate($volunteer, '2023-01-10', $this->admin, AssignmentSource::Admin);
