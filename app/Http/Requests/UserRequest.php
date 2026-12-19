@@ -4,7 +4,6 @@ namespace App\Http\Requests;
 
 use App\Actions\GetUserValidationUtils;
 use App\Models\User;
-use App\Settings\GeneralSettings;
 use Illuminate\Contracts\Container\BindingResolutionException;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
@@ -74,13 +73,17 @@ class UserRequest extends FormRequest
     protected function protectSettingsUserAccess(Validator $validator): void
     {
         $editedUser = $this->route('user');
-        $settings = app(GeneralSettings::class);
 
-        if (! $editedUser instanceof User
-            || ! $settings->isAllowedSettingsUser($editedUser)
-            || $settings->isAllowedSettingsUser($this->user())) {
+        if (! $editedUser instanceof User || $this->user()->can('updateAccess', $editedUser)) {
             return;
         }
+
+        $labels = [
+            'email' => 'email',
+            'role' => 'role',
+            'is_enabled' => 'account status',
+            'is_unrestricted' => 'system access',
+        ];
 
         $current = [
             'email' => strtolower((string) $editedUser->email),
@@ -95,7 +98,7 @@ class UserRequest extends FormRequest
             }
             $newValue = is_bool($currentValue) ? $this->boolean($field) : (string) $this->input($field);
             if ($newValue !== $currentValue) {
-                $validator->errors()->add($field, 'Only a settings user can change this for a settings user.');
+                $validator->errors()->add($field, "You are not authorised to change $labels[$field] for this user.");
             }
         }
     }

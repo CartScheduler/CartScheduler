@@ -28,6 +28,7 @@ declare module 'vue' {
     DarkMode: typeof import('./../Layouts/Components/DarkMode.vue')['default']
     DateRange: typeof import('./../Components/Form/DateRange.vue')['default']
     Dialog: typeof import('./../Components/Dialog.vue')['default']
+    DisabledReason: typeof import('./../Components/Form/DisabledReason.vue')['default']
     DragDrop: typeof import('./../Components/Icons/DragDrop.vue')['default']
     EasyDataTable: typeof import('./../Components/EasyDataTable.vue')['default']
     EmptySlot: typeof import('./../Components/Icons/EmptySlot.vue')['default']

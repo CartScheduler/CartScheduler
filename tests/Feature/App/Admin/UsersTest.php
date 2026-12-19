@@ -1053,14 +1053,14 @@ function userEditPayload(User $user): array
     ];
 }
 
-test('an admin who is not a settings user cannot change a settings user\'s sign-in email or access', function (string $field, mixed $value) {
+test('an admin who is not a settings user cannot change a settings user\'s sign-in email or access', function (string $field, mixed $value, string $label) {
     $settingsUser = User::factory()->enabled()->adminRoleUser()->create(['email' => 'settings@example.com']);
     $admin = User::factory()->enabled()->adminRoleUser()->create();
     GeneralSettings::fake(['allowedSettingsUsers' => [$settingsUser->id]]);
 
     $this->actingAs($admin)
         ->putJson("/admin/users/$settingsUser->id", [...userEditPayload($settingsUser), $field => $value])
-        ->assertInvalid([$field => 'Only a settings user can change this for a settings user.']);
+        ->assertInvalid([$field => "You are not authorised to change $label for this user."]);
 
     $this->assertDatabaseHas('users', [
         'id' => $settingsUser->id,
@@ -1070,10 +1070,10 @@ test('an admin who is not a settings user cannot change a settings user\'s sign-
         'is_unrestricted' => true,
     ]);
 })->with([
-    'email' => ['email', 'attacker@example.com'],
-    'role' => ['role', Role::User->value],
-    'enabled' => ['is_enabled', false],
-    'unrestricted' => ['is_unrestricted', false],
+    'email' => ['email', 'attacker@example.com', 'email'],
+    'role' => ['role', Role::User->value, 'role'],
+    'enabled' => ['is_enabled', false, 'account status'],
+    'unrestricted' => ['is_unrestricted', false, 'system access'],
 ]);
 
 test('an admin who is not a settings user can still edit a settings user\'s other details', function () {
@@ -1116,6 +1116,29 @@ test('only a settings user can delete a settings user', function () {
         ->assertRedirect();
     $this->assertModelMissing($settingsUser);
 });
+
+test('the edit page says which controls the admin may not use', function (string $viewer, string $edited, bool $accessLocked, ?string $reason) {
+    $users = [
+        'settings user' => User::factory()->enabled()->adminRoleUser()->create(),
+        'other settings user' => User::factory()->enabled()->adminRoleUser()->create(),
+        'admin' => User::factory()->enabled()->adminRoleUser()->create(),
+        'volunteer' => User::factory()->enabled()->create(),
+    ];
+    GeneralSettings::fake(['allowedSettingsUsers' => [$users['settings user']->id, $users['other settings user']->id]]);
+
+    $this->actingAs($users[$viewer])
+        ->get("/admin/users/{$users[$edited]->id}/edit")
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('accessLocked', $accessLocked)
+            ->where('deleteBlockedReason', $reason));
+})->with([
+    'admin editing a settings user' => ['admin', 'settings user', true, 'You are not authorised to delete this user.'],
+    'admin editing a volunteer' => ['admin', 'volunteer', false, null],
+    'admin editing themselves' => ['admin', 'admin', false, 'You cannot delete your own account.'],
+    'settings user editing another' => ['settings user', 'other settings user', false, null],
+    'settings user editing themselves' => ['settings user', 'settings user', false, 'You cannot delete your own account.'],
+]);
 
 test('a name must be on one line', function (string $name) {
     $admin = User::factory()->enabled()->adminRoleUser()->create();

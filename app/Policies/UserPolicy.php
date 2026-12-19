@@ -6,6 +6,7 @@ use App\Enums\Role;
 use App\Models\User;
 use App\Settings\GeneralSettings;
 use Illuminate\Auth\Access\HandlesAuthorization;
+use Illuminate\Auth\Access\Response;
 
 class UserPolicy
 {
@@ -45,13 +46,26 @@ class UserPolicy
         return false;
     }
 
-    public function delete(User $user, User $model): bool
+    /**
+     * Whether the sign-in email, role, account status and system access may be changed.
+     */
+    public function updateAccess(User $user, User $model): bool
+    {
+        return $user->role === Role::Admin->value && $this->mayManageSettingsUser($user, $model);
+    }
+
+    /**
+     * The reason is shown beside the disabled Delete button on the user's edit page.
+     */
+    public function delete(User $user, User $model): Response
     {
         if ($user->id === $model->id) {
-            return false; // cannot delete oneself
+            return $this->deny('You cannot delete your own account.');
         }
 
-        return $user->role === Role::Admin->value && $this->mayManageSettingsUser($user, $model);
+        return $user->role === Role::Admin->value && $this->mayManageSettingsUser($user, $model)
+            ? $this->allow()
+            : $this->deny('You are not authorised to delete this user.');
     }
 
     public function restore(User $user, User $model): void
@@ -69,7 +83,7 @@ class UserPolicy
     }
 
     /**
-     * Only a settings user may remove another settings user.
+     * Only a settings user may remove another settings user, or change their sign-in details or access.
      */
     protected function mayManageSettingsUser(User $user, User $model): bool
     {
