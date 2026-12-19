@@ -9,6 +9,7 @@ const locations = [
 ] as unknown as Location[];
 
 const switchToTimelineText = /Switch to Timeline view/;
+const emptyDateText = /on this date/;
 
 const stubs = {
   PButton: { template: "<button><slot /></button>" },
@@ -36,6 +37,8 @@ const renderView = (
     shiftMarkers: [],
     locations,
     isLoading: false,
+    isReady: true,
+    isShiftDataResolved: true,
     maxReservationDate: undefined,
     freeShifts: undefined,
     markerDates: undefined,
@@ -66,7 +69,7 @@ describe("ShiftCalendarView", () => {
     screen.getByText("Market Street");
   });
 
-  it("tells the date picker it has loaded once locations are present", () => {
+  it("tells the date picker it has loaded once the first request has finished", () => {
     renderView();
 
     expect(screen.getByTestId("date-picker").getAttribute("data-loaded")).toBe("true");
@@ -83,10 +86,27 @@ describe("ShiftCalendarView", () => {
     expect(classes).toContain("sm:min-h-full");
   });
 
-  it("tells the date picker it is still loading while there are no locations", () => {
-    renderView({ locations: [] });
+  it("tells the date picker it is still loading until the first request has finished", () => {
+    renderView({ locations: [], isReady: false });
 
     expect(screen.getByTestId("date-picker").getAttribute("data-loaded")).toBe("false");
+    expect(screen.queryByText(emptyDateText)).toBeNull();
+  });
+
+  it.each([
+    [true, "You are not rostered onto any shifts on this date."],
+    [false, "There are no shifts on this date."],
+  ])("keeps the calendar usable on a date without shifts, and says so (restricted: %s)", (isRestricted, message) => {
+    renderView({ locations: [], isRestricted });
+
+    expect(screen.getByTestId("date-picker").getAttribute("data-loaded")).toBe("true");
+    screen.getByText(message);
+  });
+
+  it("does not call a date empty while its shifts are being fetched", () => {
+    renderView({ locations: [], isShiftDataResolved: false });
+
+    expect(screen.queryByText(emptyDateText)).toBeNull();
   });
 
   it("re-emits toggleReservation from a location's details", async () => {

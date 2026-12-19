@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { usePage } from "@inertiajs/vue3";
 import {
+  addDays,
   addMonths,
   eachDayOfInterval,
   endOfMonth,
@@ -12,6 +13,7 @@ import {
   setHours,
   startOfDay,
   startOfMonth,
+  subDays,
   subMonths,
 } from "date-fns";
 import { computed, nextTick, useTemplateRef } from "vue";
@@ -89,8 +91,12 @@ const highlights = computed(() => {
   return highlighted;
 });
 
+/** The most days of a neighbouring month that can share a week with the month on show. */
+const MAX_NEIGHBOURING_DAYS = 6;
+
 /**
- * If the user is restricted, we need to disable all dates that they're not rostered for
+ * If the user is restricted, we need to disable all dates that they're not rostered for, including the
+ * days of the neighbouring months that fill out the first and last weeks.
  */
 const restrictedDates = computed(() => {
   if (!isRestricted.value) {
@@ -98,8 +104,8 @@ const restrictedDates = computed(() => {
   }
 
   let paddedDates: Date[] | null = eachDayOfInterval({
-    start: startOfMonth(selectedDate.value),
-    end: endOfMonth(selectedDate.value),
+    start: subDays(startOfMonth(selectedDate.value), MAX_NEIGHBOURING_DAYS),
+    end: addDays(endOfMonth(selectedDate.value), MAX_NEIGHBOURING_DAYS),
   });
 
   const restricted: Date[] = [];
@@ -193,6 +199,13 @@ const hasMarker = (date: DatePickerDateSlotOptions) => {
     m.date.getFullYear() === dateObj.getFullYear());
 };
 
+/**
+ * PrimeVue only fills in the selected day when it can be picked. A restricted user is often on a day they
+ * cannot pick (today, or the first or last of a month they moved to), so that day gets an outline instead.
+ */
+const isViewedButDisabled = (date: DatePickerDateSlotOptions) =>
+  !date.selectable && isSameDay(new Date(date.year, date.month, date.day), selectedDate.value);
+
 const canGoBack = computed(() => isAfter(
   set(selectedDate.value, { date: 1, hours: 12, minutes: 0, seconds: 0, milliseconds: 0 }),
   set(notBefore, { date: 1, hours: 12, minutes: 0, seconds: 0, milliseconds: 0 }),
@@ -257,7 +270,8 @@ const canGoForward = computed(() => {
           <span class="formatted-date"
                 :class="{
                   'highlighted-date': isDateHighlighted(date),
-                  'marker-date': hasMarker(date)
+                  'marker-date': hasMarker(date),
+                  'viewed-date': isViewedButDisabled(date),
                 }">
             {{ date.day }}
           </span>

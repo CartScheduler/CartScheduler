@@ -34,6 +34,7 @@ const parseOpenOnDate = (value: string | null): Date | undefined => {
 const {
   date,
   emptyShiftsForTime,
+  hasLoaded,
   isLoading,
   locations,
   freeShifts,
@@ -60,9 +61,6 @@ const gridCols = {
   4: "grid-cols-reservation-4",
   5: "grid-cols-reservation-5",
 };
-
-/** The picker stays covered until the first fetch has brought something back. */
-const hasInitialised = computed(() => locations.value.length > 0);
 
 type MoveSelection = {
   label: string;
@@ -322,7 +320,7 @@ onMounted(() => {
     <div class="pb-3 md:pb-0">
       <DatePicker can-view-historical
                   v-model:date="date"
-                  :is-ready="hasInitialised"
+                  :is-ready="hasLoaded"
                   :free-shifts="freeShifts"
                   :marker-dates="serverDates" />
     </div>
