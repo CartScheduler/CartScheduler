@@ -9,6 +9,7 @@ import useToast from "@/Composables/useToast";
 import MoveUserField from "@/Pages/Admin/Dashboard/MoveUserField.vue";
 import UserActionsModal from "@/Pages/Admin/Dashboard/UserActionsModal.vue";
 import DatePicker from "@/Pages/Components/Dashboard/DatePicker.vue";
+import { requestFailureMessage } from "@/Utils/requestFailure";
 import type { Ref } from "vue";
 import type { Location, Shift } from "@/Composables/useLocationFilter";
 import type { Selection } from "@/Pages/Admin/Dashboard/MoveUserField.vue";
@@ -154,6 +155,7 @@ const moveVolunteer = async () => {
 
     toast.success("Volunteer has been relocated!", "Success");
   } catch (e) {
+    if (requestFailureMessage(e)) return;
     if (isAxiosError(e) && e.response?.data?.message) {
       toast.error(e.response.data.message);
     } else {
@@ -214,6 +216,7 @@ const doAssignVolunteer = async ({ volunteerId, volunteerName, location, shift }
 
     toast.success(`${volunteerName} was assigned to ${location.name} at ${shift.start_time}`);
   } catch (e) {
+    if (requestFailureMessage(e)) return;
     if (isAxiosError(e) && e.response?.data?.message) {
       toast.error(e.response.data.message);
     } else {
@@ -259,6 +262,7 @@ const removeVolunteer = async () => {
 
     toast.warning(`${selected.volunteer.name} was removed from ${selected.location.name} at ${selected.shift.start_time}`);
   } catch (e) {
+    if (requestFailureMessage(e)) return;
     if (isAxiosError(e) && e.response?.data?.message) {
       toast.error(e.response.data.message);
     } else {

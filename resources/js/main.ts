@@ -6,9 +6,11 @@ import ConfirmationService from "primevue/confirmationservice";
 import ToastService from "primevue/toastservice";
 import { createApp, h } from "vue";
 import Toast from "vue-toastification";
+import useToast from "@/Composables/useToast";
 import AppLayout from "@/Layouts/AppLayout.vue";
 import AuthLayout from "@/Layouts/AuthLayout.vue";
 import { ZiggyVue } from "ziggy-js";
+import { handleFailedRequests } from "./handle-failed-requests";
 import { followSiteWeekStart, primeVueOptions } from "./primevue-options";
 import type { Plugin } from "@vue/runtime-core";
 import type { DefineComponent } from "vue";
@@ -69,6 +71,7 @@ void createInertiaApp({
     }
 
     followSiteWeekStart(vueApp);
+    handleFailedRequests(vueApp.runWithContext(() => useToast()));
     vueApp.mount(el);
     return vueApp;
   },

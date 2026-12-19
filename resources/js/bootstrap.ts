@@ -1,5 +1,4 @@
 import axios from "axios";
-import useToast from "@/Composables/useToast";
 
 /**
  * We'll load the axios HTTP library which allows us to easily issue requests
@@ -10,29 +9,6 @@ import useToast from "@/Composables/useToast";
 window.axios = axios;
 
 window.axios.defaults.headers.common["X-Requested-With"] = "XMLHttpRequest";
-
-window.axios.interceptors.response.use(
-  (response) => response,
-  (error) => {
-    if (error.response.status === 400) {
-      if (error.response.data?.message?.startsWith("ENDPOINT UPDATED:")) {
-        const toast = useToast();
-        toast.error(
-          "You are running an outdated version of the system. The browser will refresh in a few seconds to update.",
-          "Uh Oh!",
-          { group: "center" },
-        );
-
-        setTimeout(() => {
-          window.location.reload();
-        }, 3000);
-      }
-      return new Promise(() => {
-      });
-    }
-    return Promise.reject(error);
-  },
-);
 
 /**
  * Echo exposes an expressive API for subscribing to channels and listening

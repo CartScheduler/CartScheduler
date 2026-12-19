@@ -26,7 +26,8 @@ class IsUserEnabledMiddleware
                 return response()->json(['message' => 'Unauthorised'], Response::HTTP_UNAUTHORIZED);
             }
 
-            return redirect('/');
+            // 303, so the browser follows with a GET. After a 302 it would repeat a PUT or DELETE on the home page.
+            return redirect('/', Response::HTTP_SEE_OTHER);
         }
 
         return $next($request);

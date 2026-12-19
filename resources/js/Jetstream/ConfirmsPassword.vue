@@ -60,7 +60,7 @@ const confirmPassword = () => {
 
   }).catch((error) => {
     form.processing = false;
-    form.error = error.response.data.errors.password[0];
+    form.error = error.response?.data?.errors?.password?.[0] ?? "";
     passwordInput.value?.focus();
   });
 };

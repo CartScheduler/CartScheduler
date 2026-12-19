@@ -6,6 +6,7 @@ import Alert from "@/Components/Alert.vue";
 import useGlobalSpinner from "@/Composables/useGlobalSpinner";
 import useToast from "@/Composables/useToast";
 import JetLabel from "@/Jetstream/Label.vue";
+import { requestFailureMessage } from "@/Utils/requestFailure";
 import type { AppPageProps } from "@/types/laravel-request-helpers";
 
 const props = defineProps<{
@@ -19,14 +20,14 @@ const form = reactive({
   remember: true,
 });
 
-const hasErrors = ref(false);
+const failureMessage = ref("");
 
 const toast = useToast();
 const { processing, setProcessing } = useGlobalSpinner();
 
 const submit = async () => {
   setProcessing(true);
-  hasErrors.value = false;
+  failureMessage.value = "";
   try {
     await axios.post(route("login"), form);
     // Instead of doing an Inertia visit, we do a window.location.href to reload the entire page to ensure the new routes load
@@ -37,9 +38,12 @@ const submit = async () => {
       throw e;
     }
     if (e.status === 422) {
-      hasErrors.value = true;
+      failureMessage.value = "Whoops! Please check your details and try again.";
       toast.error(e.response?.data.message);
-    } else {
+    } else if (e.status === 429) {
+      // The toast goes before the wait is over, so the form says it too.
+      failureMessage.value = requestFailureMessage(e) ?? "";
+    } else if (!requestFailureMessage(e)) {
       toast.error("An unexpected error occurred. This has been reported");
     }
   } finally {
@@ -63,9 +67,9 @@ if (import.meta.env.DEV) {
 <template>
   <Head title="Log in" />
 
-  <div v-if="hasErrors">
+  <div v-if="failureMessage" role="alert">
     <div class="font-medium my-3 text-center text-red-600">
-      Whoops! Please check your details and try again.
+      {{ failureMessage }}
     </div>
   </div>
 

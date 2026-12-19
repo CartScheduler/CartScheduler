@@ -17,6 +17,7 @@ import SpouseDetailsDialog from "@/Pages/Admin/Users/Partials/SpouseDetailsDialo
 import SpouseSelectDialog from "@/Pages/Admin/Users/Partials/SpouseSelectDialog.vue";
 import blockNavigation from "@/Utils/blockNavigation";
 import precognitiveForm from "@/Utils/precognitiveForm.js";
+import { requestFailureMessage } from "@/Utils/requestFailure";
 
 const props = defineProps<{
   // Adding a user starts from nothing but the three fields the page defaults,
@@ -109,6 +110,7 @@ const persistSpouse = async (spouse: App.Data.SpouseAdminData | null) => {
     );
   } catch (e) {
     selectedSpouse.value = previousSpouse;
+    if (requestFailureMessage(e)) return;
     toast.error(
       isAxiosError(e) ? e.response?.data.message : "The spouse could not be saved. Please try again.",
       "Not Saved!",
@@ -221,7 +223,7 @@ const performResendWelcomeAction = async () => {
     const response = await axios.post(route("admin.resend-welcome-email", { user_id: props.user.id }));
     toast.success(response.data.message, "Success!", { group: "center" });
   } catch (e) {
-    if (isAxiosError(e)) {
+    if (isAxiosError(e) && !requestFailureMessage(e)) {
       toast.error(e.response?.data.message, "Error!", { timeout: 4000 });
     }
   }

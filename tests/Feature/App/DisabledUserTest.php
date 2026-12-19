@@ -9,7 +9,9 @@ uses(RefreshDatabase::class);
 test('a disabled user who is still signed in is signed out of the profile pages', function (string $method, string $uri, array $data) {
     $user = User::factory()->create(['is_enabled' => false, 'name' => 'Old Name', 'password' => Hash::make('password')]);
 
-    $this->actingAs($user)->{$method}($uri, $data)->assertRedirect('/');
+    $this->actingAs($user)->{$method}($uri, $data)
+        ->assertStatus(303)
+        ->assertRedirect('/');
 
     // The session guard: the profile page switches the default guard to Sanctum, which keeps the user it found.
     $this->assertGuest('web');

@@ -4,6 +4,7 @@ import { onMounted, provide, ref } from "vue";
 import useToast from "@/Composables/useToast.js";
 import ReportForm from "@/Pages/Components/Dashboard/ReportForm.vue";
 import { ReportTags } from "@/Utils/provide-inject-keys";
+import { requestFailureMessage } from "@/Utils/requestFailure";
 
 const show = defineModel({ required: true, type: Boolean });
 
@@ -29,6 +30,7 @@ const getData = async () => {
     if (!isAxiosError(e)) {
       throw e;
     }
+    if (requestFailureMessage(e)) return;
     toast.error(e.response?.data.message, "Error");
   }
 };

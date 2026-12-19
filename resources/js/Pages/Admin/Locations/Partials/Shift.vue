@@ -9,6 +9,7 @@ import JetInputError from "@/Jetstream/InputError.vue";
 import JetLabel from "@/Jetstream/Label.vue";
 import JetSectionBorder from "@/Jetstream/SectionBorder.vue";
 import dateStringToDateObject from "@/Utils/dateStringToDateObject";
+import { requestFailureMessage } from "@/Utils/requestFailure";
 import type { DayKey } from "@/Pages/Admin/Locations/Partials/dayKeys";
 import type { FormErrors } from "@/types/types";
 // https://vue3datepicker.com/
@@ -87,9 +88,10 @@ const deleteShift = async () => {
       await axios.delete(route("admin.shifts.destroy", shift.value.id));
       toast.success("Shift deleted successfully");
     } catch (e) {
-      if (isAxiosError(e)) {
+      if (isAxiosError(e) && !requestFailureMessage(e)) {
         toast.error(e.response?.data.message, "Error!", { timeout: 4000 });
       }
+      return; // The shift still exists, so it stays in the list
     }
   }
 
