@@ -6,6 +6,7 @@ import { computed, onMounted, provide, ref, watch } from "vue";
 import ObtrusiveNotification from "@/Components/ObtrusiveNotification.vue";
 import useCurrentPageInfo from "@/Composables/useCurrentPageInfo";
 import { useDarkMode } from "@/Composables/useDarkMode.js";
+import AppToasts from "@/Layouts/Components/AppToasts.vue";
 import { useGlobalState } from "@/store";
 import { EnableUserAvailability } from "@/Utils/provide-inject-keys.js"; // TODO AFTER REMOVING FLOATING-VUE, DELETE
 import "@vuepic/vue-datepicker/dist/main.css"; // FIXME AFTER REMOVING VUE-DATEPICKER, DELETE
@@ -93,9 +94,7 @@ onMounted(() => {
     </div>
   </div>
 
-  <PToast class="z-[9999]" position="top-center" group="default" :auto-z-index="false" />
-  <PToast class="z-[9999]" position="center" group="center" :auto-z-index="false" />
-  <PToast class="z-[9999]" position="bottom-center" group="bottom" :auto-z-index="false" />
+  <AppToasts />
 
   <ObtrusiveNotification full-screen-on-mobile v-model="showUpdateAvailabilityReminder" class="md:max-w-lg">
     <AvailabilityReminder @check-later="showUpdateAvailabilityReminder = false" />

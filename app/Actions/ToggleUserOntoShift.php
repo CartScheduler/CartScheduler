@@ -10,28 +10,33 @@ use App\Models\Location;
 use App\Models\Shift;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Cache;
+use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
 readonly class ToggleUserOntoShift
 {
-    public function __construct(private DoShiftReservation $doShiftReservation) {}
+    public function __construct(
+        private DoShiftReservation $doShiftReservation,
+        private ReservationLock $reservationLock,
+    ) {}
 
     /**
      * Execute the shift reservation or unreserve the shift based on the given data.
      *
      * @param  User  $user  The user whose rules were validated: the volunteer on the front end, or the target volunteer on the admin route.
-     * @param  array{user?: int, date: string, shift: int, location: int, do_reserve: bool }  $data  The data required for the shift reservation or un-reservation.
-     *                                                                                               The array should contain the following keys:
-     *                                                                                               - 'user': (optional) The ID of the user to toggle onto the shift. If not provided, the current user ID will be used.
-     *                                                                                               - 'date': The date of the shift in the format 'Y-m-d'.
-     *                                                                                               - 'shift': The ID of the shift to reserve or unreserve.
-     *                                                                                               - 'location': The ID of the location where the shift is located.
-     *                                                                                               - 'do_reserve': A boolean flag indicating whether to reserve the shift. If false, the shift will be un-reserved.
+     * @param  Closure(): array{user?: int, date: string, shift: int, location: int, do_reserve: bool }  $validate  Validates the request and returns its data.
+     *                                                                                                              It runs inside the reservation lock, so no other booking can change the shift between the checks and the change.
+     *                                                                                                              The array should contain the following keys:
+     *                                                                                                              - 'user': (optional) The ID of the user to toggle onto the shift. If not provided, the current user ID will be used.
+     *                                                                                                              - 'date': The date of the shift in the format 'Y-m-d'.
+     *                                                                                                              - 'shift': The ID of the shift to reserve or unreserve.
+     *                                                                                                              - 'location': The ID of the location where the shift is located.
+     *                                                                                                              - 'do_reserve': A boolean flag indicating whether to reserve the shift. If false, the shift will be un-reserved.
      * @param  User  $assignedBy  The signed-in user who made the change, recorded as the assignment's provenance.
      * @param  AssignmentSource  $source  Whether the assignment came from the volunteer or from the admin interface.
      * @return ToggleReservationStatus The status of the shift reservation or un-reservation. Possible values are:
@@ -40,10 +45,13 @@ readonly class ToggleUserOntoShift
      *                                 - ToggleReservationStatus::RESERVATION_REMOVED: The shift was successfully unreserved.
      *
      * @throws LockTimeoutException
+     * @throws ValidationException
      */
-    public function execute(User $user, array $data, User $assignedBy, AssignmentSource $source): ToggleReservationStatus
+    public function execute(User $user, Closure $validate, User $assignedBy, AssignmentSource $source): ToggleReservationStatus
     {
-        return Cache::lock('shift_reservation', 10)->block(10, function () use ($user, $data, $assignedBy, $source) {
+        return $this->reservationLock->run(function () use ($user, $validate, $assignedBy, $source) {
+            $data = $validate();
+
             // If 'data' contains a user key, toggle that user onto a shift. Otherwise, toggle the current user.
             $userIdToToggle = $data['user'] ?? $user->id;
             $shiftDate = Carbon::createFromFormat('Y-m-d', $data['date'])?->setTime(12, 0);

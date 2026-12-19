@@ -42,6 +42,12 @@ export default function(timezone: Ref<string>, canAdmin = false, initialDate?: D
   const freeShifts = shallowRef<App.Data.AvailableShiftsData["freeShifts"]>();
   const maxReservationDate = ref<Date | undefined>(endOfDay(utcToZonedTime(new Date(), timezone.value)));
   const isLoading = ref(false);
+  /**
+   * True once the first request has finished, whatever it returned. An empty list of locations does not mean
+   * "still loading": a restricted volunteer gets none on a day they are not rostered, nor does anyone on a day
+   * without shifts. It is true after a failed request too, so the user can still pick a date and try again.
+   */
+  const hasLoaded = ref(false);
   const formattedDate = computed(() => date.value ? formatISO(date.value, { representation: "date" }) : "");
 
   const getShifts = async (showLoader = true) => {
@@ -64,6 +70,7 @@ export default function(timezone: Ref<string>, canAdmin = false, initialDate?: D
         ? endOfDay(utcToZonedTime(response.data.maxDateReservation, timezone.value))
         : undefined;
     } finally {
+      hasLoaded.value = true;
       if (showLoader) {
         isLoading.value = false;
         clearTimeout(timeoutId);
@@ -212,6 +219,7 @@ export default function(timezone: Ref<string>, canAdmin = false, initialDate?: D
     date,
     emptyShiftsForTime,
     freeShifts,
+    hasLoaded,
     isLoading,
     loadedDate,
     locations,

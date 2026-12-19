@@ -14,6 +14,7 @@ vi.mock("axios", async (importActual) => {
   return {
     default: { ...actual.default, post: vi.fn() },
     isAxiosError: actual.isAxiosError,
+    isCancel: actual.isCancel,
   };
 });
 
@@ -109,6 +110,19 @@ describe("useReservation", () => {
 
     expect(toastSpies.error).toHaveBeenCalledWith("Shift full", "Error!", { timeout: 4000 });
     expect(getShifts).toHaveBeenCalledWith(false);
+  });
+
+  it("leaves a failure the shared handler has already shown", async () => {
+    vi.mocked(axios.post).mockRejectedValueOnce({
+      isAxiosError: true,
+      response: { status: 500, data: { message: "Server Error" } },
+    });
+    const { toggleReservation, isLoading } = setup();
+
+    await toggleReservation(7, 5, true);
+
+    expect(toastSpies.error).not.toHaveBeenCalled();
+    expect(isLoading.value).toBe(false);
   });
 
   it("shows the loader after a slow (1s) request", async () => {

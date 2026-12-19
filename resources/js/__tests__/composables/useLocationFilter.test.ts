@@ -219,6 +219,26 @@ describe("useLocationFilter", () => {
     expect(isSameDay(loadedDate.value, date.value)).toBe(true);
   });
 
+  it("has loaded once the first request finishes, even without any locations", async () => {
+    vi.mocked(axios.get).mockResolvedValueOnce({ data: { locations: [], shifts: {}, freeShifts: {} } });
+    const { getShifts, hasLoaded, locations } = useLocationFilter(timezone, false);
+    expect(hasLoaded.value).toBe(false);
+
+    await getShifts();
+
+    expect(locations.value).toEqual([]);
+    expect(hasLoaded.value).toBe(true);
+  });
+
+  it("has loaded after a failed request, so another date can be tried", async () => {
+    vi.mocked(axios.get).mockRejectedValueOnce(new Error("Network Error"));
+    const { getShifts, hasLoaded } = useLocationFilter(timezone, false);
+
+    await expect(getShifts()).rejects.toThrow();
+
+    expect(hasLoaded.value).toBe(true);
+  });
+
   it("leaves loadedDate untouched when the fetch fails", async () => {
     vi.setSystemTime(new Date("2025-09-15"));
     // Neutralise the composable's internal date-watcher so its auto-refetch

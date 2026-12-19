@@ -5,6 +5,7 @@ import { useColorMode } from "@vueuse/core";
 import { onMounted } from "vue";
 import ComponentSpinner from "@/Components/ComponentSpinner.vue";
 import useGlobalSpinner from "@/Composables/useGlobalSpinner";
+import AppToasts from "@/Layouts/Components/AppToasts.vue";
 
 useColorMode();
 
@@ -36,5 +37,7 @@ onMounted(() => {
         <slot/>
       </div>
     </ComponentSpinner>
+
+    <AppToasts />
   </div>
 </template>

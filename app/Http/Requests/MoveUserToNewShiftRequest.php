@@ -5,9 +5,11 @@ namespace App\Http\Requests;
 use App\Models\Shift;
 use App\Rules\ShiftOverlapsOtherShiftRule;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class MoveUserToNewShiftRequest extends FormRequest
 {
@@ -16,6 +18,21 @@ class MoveUserToNewShiftRequest extends FormRequest
     protected ?Shift $oldShift = null;
 
     protected ?Shift $newShift = null;
+
+    /**
+     * Not validated when the request is resolved: the controller calls validateInsideReservationLock(), so the checks
+     * run inside the reservation lock together with the move.
+     */
+    public function validateResolved(): void {}
+
+    /**
+     * @throws ValidationException
+     * @throws AuthorizationException
+     */
+    public function validateInsideReservationLock(): void
+    {
+        parent::validateResolved();
+    }
 
     public function shiftDate(): CarbonImmutable
     {

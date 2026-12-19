@@ -2,6 +2,7 @@ import axios, { isAxiosError } from "axios";
 import { format } from "date-fns";
 import { ref } from "vue";
 import useToast from "@/Composables/useToast";
+import { requestFailureMessage } from "@/Utils/requestFailure";
 import type { WatchHandle, Ref  } from "vue";
 
 interface UseReservationOptions {
@@ -43,6 +44,7 @@ export default function useReservation({ date, isLoading, getShifts, reservation
       }
       await getShifts(false);
     } catch (e) {
+      if (requestFailureMessage(e)) return;
       if (!isAxiosError(e) || !e.response?.data) {
         throw e;
       }

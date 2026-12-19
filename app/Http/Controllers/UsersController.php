@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Models\UserAvailability;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
@@ -61,6 +62,8 @@ class UsersController extends Controller
 
         return Inertia::render('Admin/Users/Edit', [
             'editUser' => UserAdminData::from($user->load(['spouse', 'vacations', 'availability', 'rosterLocations'])),
+            'accessLocked' => Gate::denies('updateAccess', $user),
+            'deleteBlockedReason' => Gate::inspect('delete', $user)->message(),
         ]);
     }
 

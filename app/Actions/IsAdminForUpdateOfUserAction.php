@@ -24,7 +24,7 @@ class IsAdminForUpdateOfUserAction
     {
         $isAdminEdit = false;
         if ($request->has('user_id')) {
-            abort_if($request->user()->role !== Role::Admin->value, Response::HTTP_UNAUTHORIZED, 'Unauthorized');
+            abort_if($request->user()->role !== Role::Admin->value, Response::HTTP_FORBIDDEN, 'Forbidden');
 
             // this means admin is updating another user's availability
             $isAdminEdit = true;

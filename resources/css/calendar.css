@@ -80,6 +80,18 @@
           @apply border-b-2 border-[var(--marker-date-border-color)];
         }
 
+        /*
+         * The day being viewed, when it is disabled and so has no fill. The outline sits inside the
+         * cell, which clips anything outside it, and the fade moves from the cell to the number.
+         */
+        .viewed-date {
+          @apply rounded outline outline-2 -outline-offset-2 outline-blue-500 text-neutral-500 dark:outline-blue-400 dark:text-neutral-400;
+        }
+
+        &:has(.viewed-date) {
+          @apply opacity-100;
+        }
+
       }
     }
   }

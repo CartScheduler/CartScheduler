@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/vue";
+import axios from "axios";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import CartReservationManagement from "@/Pages/Admin/Dashboard/CartReservationManagement.vue";
 
@@ -85,11 +86,11 @@ const datesThePickerMountedWith: Date[] = [];
 
 const stubs = {
   DatePicker: {
-    props: ["date"],
+    props: ["date", "isReady"],
     setup: (props: Record<string, unknown>) => {
       datesThePickerMountedWith.push(props["date"] as Date);
     },
-    template: "<div data-testid='date-picker' />",
+    template: "<div data-testid='date-picker' :data-ready='String(isReady)' />",
   },
   ComponentSpinner: { template: "<div><slot /></div>" },
   Accordion: { template: "<div><slot /></div>" },
@@ -248,6 +249,16 @@ describe("CartReservationManagement: assigning a volunteer", () => {
     await flush();
 
     expect(axios.put).toHaveBeenCalledWith("/admin/toggle-shift-for-user", expect.objectContaining({ user: 41, do_reserve: true }));
+  });
+});
+
+describe("CartReservationManagement: a date without shifts", () => {
+  it("uncovers the calendar, so another date can be picked", async () => {
+    vi.mocked(axios.get).mockResolvedValueOnce({ data: { ...shiftsPayload(), locations: [] } });
+
+    await renderManagement();
+
+    expect(screen.getByTestId("date-picker").getAttribute("data-ready")).toBe("true");
   });
 });
 

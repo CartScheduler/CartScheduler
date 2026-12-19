@@ -9,6 +9,7 @@ import useToast from "@/Composables/useToast";
 import FilledShiftsIndicator from "@/Pages/Admin/Dashboard/FilledShiftsIndicator.vue";
 import { useGlobalState } from "@/store";
 import { EnableUserAvailability } from "@/Utils/provide-inject-keys";
+import { requestFailureMessage } from "@/Utils/requestFailure";
 import type { Location, Shift } from "@/Composables/useLocationFilter";
 import type { AssignVolunteerPayload } from "@/types/types";
 
@@ -270,6 +271,7 @@ watchEffect(async () => {
     volunteers.value = response.data;
   } catch (e) {
     console.error(e);
+    if (requestFailureMessage(e)) return;
     toast.error("Unable to load volunteers, a critical error has occurred.");
   }
 });

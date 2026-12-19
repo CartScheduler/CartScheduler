@@ -457,7 +457,7 @@ test('non admin cannot retrieve another users location choices or vacations', fu
 
     $this->actingAs($user)
         ->putJson('/user/available-locations', $choiceData)
-        ->assertUnauthorized();
+        ->assertForbidden();
 });
 
 test('user cant maintain disabled feature of user regular availability', function () {
@@ -706,7 +706,7 @@ test('user cannot maintain availability for other users', function () {
             'num_sundays' => 0,
             'comments' => 'Testing 123',
         ])
-        ->assertUnauthorized();
+        ->assertForbidden();
 
     $this->assertDatabaseCount('user_availabilities', 0);
 });

@@ -7,6 +7,8 @@ import ShowVacationsAvailabilityForm from "@/Pages/Profile/Partials/ShowVacation
 
 defineProps<{
   editUser: App.Data.UserAdminData;
+  accessLocked: boolean;
+  deleteBlockedReason: string | null;
 }>();
 
 const listRouteAction = () => {
@@ -27,7 +29,10 @@ const canChooseLocations = !!usePage().props.enableUserLocationChoices;
   </PageHeader>
   <div>
     <div class="max-w-7xl mx-auto pt-10 sm:px-6 lg:px-8">
-      <UserProfileForm :user="editUser" action="edit" />
+      <UserProfileForm :user="editUser"
+                       action="edit"
+                       :access-locked="accessLocked"
+                       :delete-blocked-reason="deleteBlockedReason" />
     </div>
 
     <template v-if="$page.props.enableUserAvailability">

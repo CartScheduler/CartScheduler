@@ -1,4 +1,5 @@
 import { render } from "@testing-library/vue";
+import { eachDayOfInterval, format, parseISO } from "date-fns";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ComponentSpinner from "@/Components/ComponentSpinner.vue";
 import DatePicker from "@/Pages/Components/Dashboard/DatePicker.vue";
@@ -15,7 +16,10 @@ const stubs = {
   // Records what the picker was told to disable, which is otherwise internal.
   PDatePicker: {
     props: ["disabledDates"],
-    template: "<div data-testid='calendar' :data-disabled-count='disabledDates?.length ?? \"none\"' />",
+    template: "<div data-testid='calendar' :data-disabled='disabledDates ? disabledIn(disabledDates) : \"none\"' />",
+    methods: {
+      disabledIn: (dates: Date[]) => dates.map((date) => format(date, "yyyy-MM-dd")).join(" "),
+    },
   },
 };
 
@@ -81,6 +85,12 @@ describe("DatePicker", () => {
       locations: [],
     } as unknown as DateMark);
 
+    const disabledDaysIn = (utils: ReturnType<typeof renderPicker>) =>
+      utils.getByTestId("calendar").getAttribute("data-disabled")?.split(" ");
+
+    const daysBetween = (start: string, end: string) =>
+      eachDayOfInterval({ start: parseISO(start), end: parseISO(end) }).map((date) => format(date, "yyyy-MM-dd"));
+
     beforeEach(() => {
       pageProps.isUnrestricted = false;
     });
@@ -91,8 +101,9 @@ describe("DatePicker", () => {
         shiftMarkers: [markOn("2025-09-05"), markOn("2025-09-20")],
       });
 
-      // September has 30 days; the two rostered ones stay selectable.
-      expect(utils.getByTestId("calendar").getAttribute("data-disabled-count")).toBe("28");
+      const september = daysBetween("2025-09-01", "2025-09-30");
+      const disabled = disabledDaysIn(utils);
+      expect(september.filter((day) => !disabled?.includes(day))).toEqual(["2025-09-05", "2025-09-20"]);
     });
 
     it("cannot pick the same day number in a month they are not rostered on", () => {
@@ -105,7 +116,7 @@ describe("DatePicker", () => {
       // Comparing day-of-month alone left 5 October open off the back of a
       // shift on 5 September, so a restricted user could book a date they had
       // no claim to. Every one of October's 31 days should be disabled.
-      expect(utils.getByTestId("calendar").getAttribute("data-disabled-count")).toBe("31");
+      expect(disabledDaysIn(utils)).toEqual(expect.arrayContaining(daysBetween("2025-10-01", "2025-10-31")));
     });
 
     it("leaves every date alone for an unrestricted user", () => {
@@ -113,7 +124,7 @@ describe("DatePicker", () => {
 
       const utils = renderPicker({ shiftMarkers: [markOn("2025-09-05")] });
 
-      expect(utils.getByTestId("calendar").getAttribute("data-disabled-count")).toBe("none");
+      expect(disabledDaysIn(utils)).toEqual(["none"]);
     });
   });
 });

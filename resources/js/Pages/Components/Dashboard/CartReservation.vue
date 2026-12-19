@@ -24,6 +24,7 @@ const timezone = computed(() => page.props.shiftAvailability.timezone);
 const {
   date,
   freeShifts,
+  hasLoaded,
   isLoading,
   loadedDate,
   locations,
@@ -271,6 +272,8 @@ const onHintChoice = (keep: boolean) => {
                            :shift-markers="shiftMarkers"
                            :locations="locations"
                            :is-loading="isLoading"
+                           :is-ready="hasLoaded"
+                           :is-shift-data-resolved="isShiftDataResolved"
                            :max-reservation-date="maxReservationDate"
                            :free-shifts="freeShifts"
                            :marker-dates="serverDates"

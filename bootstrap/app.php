@@ -21,6 +21,9 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->web(
             append: [
+                // On every web route, not only the app's own: a disabled volunteer who is still signed in must not
+                // keep using the Fortify and Jetstream pages (profile, email, password) until their session ends.
+                IsUserEnabledMiddleware::class,
                 RedirectIfAuthenticated::class,
                 HandleInertiaRequests::class,
             ],

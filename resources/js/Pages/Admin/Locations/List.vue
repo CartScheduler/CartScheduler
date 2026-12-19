@@ -4,6 +4,7 @@ import { moveArrayElement, useSortable } from "@vueuse/integrations/useSortable"
 import { nextTick, onMounted, onUnmounted, ref, watch, useTemplateRef, toRef } from "vue";
 import DragDrop from "@/Components/Icons/DragDrop.vue";
 import useToast from "@/Composables/useToast";
+import { requestFailureMessage } from "@/Utils/requestFailure";
 import type { SortableEvent } from "sortablejs";
 
 const props = defineProps<{
@@ -36,7 +37,10 @@ const storeSortOrder = async (locations: App.Data.LocationAdminData[]) => {
     await axios.put(route("admin.locations.sort-order"), {
       locations: locations.map((location) => location.id),
     });
-  } catch {
+  } catch (e) {
+    if (!requestFailureMessage(e)) {
+      toast.error("There was an error while saving the sort order. Please try again.");
+    }
     return false;
   }
 
@@ -52,10 +56,7 @@ const doSort = async (event: SortableEvent) => {
   await nextTick();
 
   const success = await storeSortOrder(locations.value);
-  if (!success) {
-    toast.error("There was an error while saving the sort order. The order has been reverted. Please try again.");
-    return;
-  }
+  if (!success) return;
   toast.success("The sort order has been saved successfully");
 };
 

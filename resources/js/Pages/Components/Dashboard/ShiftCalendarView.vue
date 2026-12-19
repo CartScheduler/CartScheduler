@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { debouncedWatch } from "@vueuse/core";
-import { computed, ref } from "vue";
+import { ref } from "vue";
 import DatePicker from "@/Pages/Components/Dashboard/DatePicker.vue";
 import LocationDetails from "@/Pages/Components/Dashboard/LocationDetails.vue";
 import LocationTitle from "@/Pages/Components/Dashboard/LocationTitle.vue";
@@ -13,6 +13,10 @@ const { locations, showSwitchButton = true } = defineProps<{
   shiftMarkers: DateMark[];
   locations: Location[];
   isLoading: boolean;
+  /** False until the first request for shifts has finished. */
+  isReady: boolean;
+  /** True once the loaded shifts are those of the selected date. */
+  isShiftDataResolved: boolean;
   maxReservationDate: Date | undefined;
   freeShifts: App.Data.AvailableShiftsData["freeShifts"] | undefined;
   markerDates: App.Data.AvailableShiftsData["shifts"] | undefined;
@@ -32,8 +36,6 @@ const emit = defineEmits<{
 
 const date = defineModel<Date>("date", { required: true });
 const expandedPanel = defineModel<number | undefined>("expandedPanel");
-
-const hasInitialised = computed(() => locations.length > 0);
 
 const shiftDate = ref(date.value);
 
@@ -95,7 +97,7 @@ debouncedWatch(() => locations, () => {
     <div class="max-sm:flex max-sm:flex-col max-sm:gap-3 sm:contents">
       <DatePicker v-model:date="date"
                   :shiftMarkers
-                  :is-ready="hasInitialised"
+                  :is-ready="isReady"
                   :max-date="maxReservationDate"
                   :free-shifts="freeShifts"
                   :marker-dates="markerDates"
@@ -104,7 +106,7 @@ debouncedWatch(() => locations, () => {
                         class="min-h-56 sm:h-auto sm:min-h-full sm:col-start-2 sm:row-start-1 sm:row-span-2">
         <!-- No border here: the panels draw the outline of the stack themselves. -->
         <Accordion v-model="expandedPanel"
-                   :hasInitialised="hasInitialised">
+                   :hasInitialised="isReady">
           <AccordionPanel v-for="location in locations"
                           :key="location.id"
                           :unique-id="location.id"
@@ -124,6 +126,10 @@ debouncedWatch(() => locations, () => {
                              @toggle-reservation="(...args) => emit('toggleReservation', ...args)" />
           </AccordionPanel>
         </Accordion>
+        <p v-if="isReady && isShiftDataResolved && locations.length === 0"
+           class="p-4 text-center text-neutral-600 dark:text-neutral-300">
+          {{ isRestricted ? "You are not rostered onto any shifts on this date." : "There are no shifts on this date." }}
+        </p>
       </ComponentSpinner>
     </div>
   </div>

@@ -17,6 +17,7 @@ import SpouseDetailsDialog from "@/Pages/Admin/Users/Partials/SpouseDetailsDialo
 import SpouseSelectDialog from "@/Pages/Admin/Users/Partials/SpouseSelectDialog.vue";
 import blockNavigation from "@/Utils/blockNavigation";
 import precognitiveForm from "@/Utils/precognitiveForm.js";
+import { requestFailureMessage } from "@/Utils/requestFailure";
 
 const props = defineProps<{
   // Adding a user starts from nothing but the three fields the page defaults,
@@ -24,7 +25,15 @@ const props = defineProps<{
   user: Partial<App.Data.UserAdminData>
     & Pick<App.Data.UserAdminData, "role" | "is_enabled" | "is_unrestricted">;
   action: "edit" | "add";
+  /** The viewer may not change this user's email, role, account status or system access. The server enforces it. */
+  accessLocked?: boolean;
+  /** Why the viewer may not delete this user, or nothing if they may. */
+  deleteBlockedReason?: string | null;
 }>();
+
+const lockedReason = (setting: string) => props.accessLocked
+  ? `You are not authorised to change ${setting} for this user.`
+  : undefined;
 
 defineEmits([
   "cancel",
@@ -101,6 +110,7 @@ const persistSpouse = async (spouse: App.Data.SpouseAdminData | null) => {
     );
   } catch (e) {
     selectedSpouse.value = previousSpouse;
+    if (requestFailureMessage(e)) return;
     toast.error(
       isAxiosError(e) ? e.response?.data.message : "The spouse could not be saved. Please try again.",
       "Not Saved!",
@@ -213,7 +223,7 @@ const performResendWelcomeAction = async () => {
     const response = await axios.post(route("admin.resend-welcome-email", { user_id: props.user.id }));
     toast.success(response.data.message, "Success!", { group: "center" });
   } catch (e) {
-    if (isAxiosError(e)) {
+    if (isAxiosError(e) && !requestFailureMessage(e)) {
       toast.error(e.response?.data.message, "Error!", { timeout: 4000 });
     }
   }
@@ -290,11 +300,15 @@ watch([() => form.gender, () => form.appointment], ([gender, appointment]) => {
           <!-- Email -->
           <div class="flex flex-col">
             <JetLabel for="email" value="Email" :form error-key="email" />
-            <PInputText id="email"
-                        v-model="form.email"
-                        type="email"
-                        autocomplete="off"
-                        @input="form.validate('email')" />
+            <DisabledReason :reason="lockedReason('email')">
+              <PInputText id="email"
+                          v-model="form.email"
+                          type="email"
+                          autocomplete="off"
+                          class="w-full"
+                          :disabled="accessLocked"
+                          @input="form.validate('email')" />
+            </DisabledReason>
             <JetInputError :message="form.errors['email']" class="mt-2" />
           </div>
 
@@ -415,15 +429,18 @@ watch([() => form.gender, () => form.appointment], ([gender, appointment]) => {
           <!-- System Access -->
           <div class="card grid grid-cols-[max-content_1fr] items-center gap-x-4 gap-y-2">
             <JetLabel for="is-unrestricted" value="System Access" :form error-key="is_unrestricted" />
-            <PSelectButton name="is-unrestricted"
-                           id="is-unrestricted"
-                           v-model="form.is_unrestricted"
-                           option-label="label"
-                           option-value="value"
-                           :options="[
-                             { label: 'Restricted', value: false },
-                             { label: 'Unrestricted', value: true },
-                           ]" />
+            <DisabledReason :reason="lockedReason('system access')" class="justify-self-start">
+              <PSelectButton name="is-unrestricted"
+                             id="is-unrestricted"
+                             v-model="form.is_unrestricted"
+                             option-label="label"
+                             option-value="value"
+                             :disabled="accessLocked"
+                             :options="[
+                               { label: 'Restricted', value: false },
+                               { label: 'Unrestricted', value: true },
+                             ]" />
+            </DisabledReason>
             <JetInputError :message="form.errors['is_unrestricted']" class="col-span-2 mt-2" />
             <div class="col-span-2 text-sm">
               <span class="italic font-medium">Restricted users</span>
@@ -435,16 +452,19 @@ watch([() => form.gender, () => form.appointment], ([gender, appointment]) => {
           <!-- Role -->
           <div class="card grid grid-cols-[max-content_1fr] items-center gap-x-4 gap-y-2">
             <JetLabel for="role" value="Role" :form error-key="role">
-              <PSelectButton name="role"
-                             id="role"
-                             v-model="form.role"
-                             option-label="label"
-                             option-value="value"
-                             :options="[
-                               { label: 'Standard User', value: 'user' },
-                               { label: 'Administrator', value: 'admin' },
-                             ]"
-                             @change="form.validate('role')" />
+              <DisabledReason :reason="lockedReason('role')" class="w-fit">
+                <PSelectButton name="role"
+                               id="role"
+                               v-model="form.role"
+                               option-label="label"
+                               option-value="value"
+                               :disabled="accessLocked"
+                               :options="[
+                                 { label: 'Standard User', value: 'user' },
+                                 { label: 'Administrator', value: 'admin' },
+                               ]"
+                               @change="form.validate('role')" />
+              </DisabledReason>
 
               <template #end>
                 <div class="col-span-2 text-sm">
@@ -459,15 +479,18 @@ watch([() => form.gender, () => form.appointment], ([gender, appointment]) => {
           <!-- Account Status -->
           <div class="card grid grid-cols-[max-content_1fr] items-center gap-x-4 gap-y-2">
             <JetLabel for="is-enabled" value="Account Status" :form error-key="is_enabled" />
-            <PSelectButton name="is-enabled"
-                           id="is-enabled"
-                           v-model="form.is_enabled"
-                           option-label="label"
-                           option-value="value"
-                           :options="[
-                             { label: 'Inactive', value: false },
-                             { label: 'Active', value: true },
-                           ]" />
+            <DisabledReason :reason="lockedReason('account status')" class="justify-self-start">
+              <PSelectButton name="is-enabled"
+                             id="is-enabled"
+                             v-model="form.is_enabled"
+                             option-label="label"
+                             option-value="value"
+                             :disabled="accessLocked"
+                             :options="[
+                               { label: 'Inactive', value: false },
+                               { label: 'Active', value: true },
+                             ]" />
+            </DisabledReason>
             <JetInputError :message="form.errors['is_enabled']" class="mt-2" />
             <div class="col-span-2 text-sm">
               <span class="italic font-medium">Inactive users</span> cannot log into or interact with the system.
@@ -500,11 +523,11 @@ watch([() => form.gender, () => form.appointment], ([gender, appointment]) => {
     </template>
 
     <template #actions>
-      <DangerButton v-if="action === 'edit'"
-                    class="mr-auto"
-                    label="Delete"
-                    :disabled="form.processing"
-                    @click.prevent="onDelete" />
+      <DisabledReason v-if="action === 'edit'" :reason="deleteBlockedReason" class="mr-auto">
+        <DangerButton label="Delete"
+                      :disabled="form.processing || !!deleteBlockedReason"
+                      @click.prevent="onDelete" />
+      </DisabledReason>
 
       <CancelButton :processing="form.processing" :is-dirty="form.isDirty" @click.prevent="confirmCancel" />
       <SubmitButton :action
