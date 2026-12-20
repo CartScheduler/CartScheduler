@@ -8,159 +8,10 @@
 
 ## Deployment
 
-Releases are deployed with [Deployer](https://deployer.org) (v8), run from your own computer over SSH. Each deployment
-downloads a GitHub release's `release.zip`, installs the Composer dependencies pinned in `composer.lock`, migrates the
-database and then switches the site over in one step. The previous release stays on disk, so a broken deployment can be
-rolled back in seconds.
+Releases are deployed to each site over SSH with [Deployer](https://deployer.org):
 
-On the server, each site ends up looking like this:
-
-```
-~/cartapp/
-  releases/41/  42/  43/        ← the 5 most recent releases
-  shared/.env                   ← your configuration, shared by every release
-  shared/storage/               ← uploads, logs and cache, shared by every release
-  current -> releases/43        ← the live release; the web server serves current/public
-```
-
-Each release also keeps the front-end assets of the releases before it, so volunteers with an older page still open
-(or cached) keep working after an update.
-
-### Requirements
-
-- **Server:** PHP 8.3 or higher, MySQL or MariaDB, SSH access, and the `curl` and `unzip` commands. Composer is not
-  required; Deployer downloads it if it's missing.
-- **Your computer:** PHP 8.3 or higher and Composer. Install Deployer with:
-    ```bash
-    composer global require deployer/deployer:^8
-    ```
-
-### 1. Describe your sites
-
-Copy `hosts.yml.example` to `hosts.yml` (it is git-ignored) and add an entry per site. Each site needs SSH key access
-for its account, a `deploy_path`, and an `env` label of `staging` or `prod`:
-
-```yaml
-hosts:
-  my-site:
-    hostname: server1.example.org
-    remote_user: myaccount
-    deploy_path: ~/cartapp
-    labels:
-      env: prod
-```
-
-> [!IMPORTANT]
-> On cPanel, the default `php` command is often not PHP 8.3. Add `bin/php: /opt/cpanel/ea-php83/root/usr/bin/php`
-> (or the path for your version) to the host so that Composer and Artisan use the right PHP.
-
-### 2. Point the website at `current/public`
-
-The web server must serve `~/cartapp/current/public`.
-
-- **Addon domain or subdomain:** set the domain's document root to `cartapp/current/public`.
-- **Main cPanel domain, or any document root you can't change:** add `webroot` to the host in `hosts.yml`, set to
-  the directory the web server already serves:
-    ```yaml
-        webroot: ~/public_html
-    ```
-  Every deployment keeps that path as a symlink to `current/public`, and `dep rollback` moves it too. If it's still a
-  real directory, the deployment stops before changing anything. Move the directory aside first:
-    ```bash
-    mv ~/public_html ~/public_html.bak
-    ```
-
-### 3. Create the configuration (new sites only)
-
-Create the directory structure, then upload `.env.example` as the shared `.env` and edit it:
-
-```bash
-dep deploy:setup my-site
-scp .env.example myaccount@server1.example.org:~/cartapp/shared/.env
-```
-
-In `shared/.env`, set at least the `APP_*`, `DB_*` and `MAIL_*` values and `QUEUE_CONNECTION=database`. `APP_KEY`
-needs a random key, which you can generate with:
-
-```bash
-php -r "echo 'base64:'.base64_encode(random_bytes(32)).PHP_EOL;"
-```
-
-On cPanel, sendmail usually works for mail:
-
-```dotenv
-MAIL_MAILER=sendmail
-MAIL_HOST=localhost
-```
-
-### 4. Deploy
-
-```bash
-dep deploy my-site --pre           # latest release, including beta releases
-dep deploy my-site --tag=v3.5.0b   # a specific release
-dep deploy env=prod --pre          # every production site
-dep deploy                         # no site given: deploys to the env=staging sites only
-```
-
-Deployer shows the version it found and asks for confirmation before changing anything. Without `--tag` or `--pre`
-it picks the latest stable (non-beta) release. It refuses to install a version older than the one already installed;
-use `dep rollback` for that, or pass `--allow-downgrade`.
-
-Other useful commands:
-
-```bash
-dep rollback my-site   # switch back to the previous release (database migrations are not reversed)
-dep releases my-site   # list the deployed releases and their versions
-dep ssh my-site        # open a shell in the live release
-```
-
-### 5. Finish setting up a new site
-
-1. Set up a cron job to run the scheduler every minute. On cPanel, replace `php` with the PHP path from step 1:
-    ```bash
-    * * * * * cd ~/cartapp/current && php artisan schedule:run >> /dev/null 2>&1
-    ```
-1. All emails are sent from the queue. The scheduler cron above also starts a queue worker every minute, so cPanel
-    and other cron-only hosts need nothing else. Don't add a separate `queue:work` cron as well.
-    If Supervisor (or Forge, systemd) runs a permanent worker instead, set `CA_RUN_QUEUE_WORKER_FROM_SCHEDULER=false`;
-    each deployment restarts it automatically.
-    **Admin → Queue** shows whether the scheduler and worker are running, and lets you retry failed jobs.
-    **Admin → Notifications** lists every email sent. Local development can set `QUEUE_CONNECTION=sync` to run jobs
-    inline; shift changes are then logged straight away instead of once they have settled for 10 minutes.
-1. Create the admin user. Note, this can only be run once. Use `dep ssh my-site`, then:
-    ```bash
-    php artisan cart-scheduler:create-user "<name>" <email> <phone> <gender> [<password>]
-    ```
-1. Navigate to the site and login with the admin user you just created.
-
-### Moving an existing installation to Deployer
-
-Use a new `deploy_path` that isn't the old installation's directory, such as `~/cartapp` alongside `~/smpw_app`.
-The old installation then keeps serving the site until the switch, and switching back is one command.
-
-1. Run `dep deploy:setup my-site`.
-1. Copy the existing `.env` to `~/cartapp/shared/.env`, and the existing `storage` directory to
-    `~/cartapp/shared/storage`.
-1. If the site uses `webroot` (step 2), leave it out of `hosts.yml` for now so the old installation stays live.
-1. Deploy the version the site is already running: `dep deploy my-site --tag=<version>`. Using the same version
-    means no migrations run while the old installation is still live.
-1. Switch the website over:
-    - **With `webroot`:** move the old symlink or directory aside (`mv ~/public_html ~/public_html.bak`), add
-      `webroot` to the host, and deploy the same version again.
-    - **Otherwise:** change the domain's document root to `cartapp/current/public`.
-1. Change the cron job's path (step 5).
-1. To switch back, point the web root at the old installation again, for example
-    `rm ~/public_html && mv ~/public_html.bak ~/public_html`, and restore the cron job.
-1. Once the site is working, delete the old installation directory and the `.bak`.
-
-### Troubleshooting
-
-- If you have a server issue (eg 500 error), review the log file at `~/cartapp/shared/storage/logs/laravel.log`.
-- If something isn't working, it's likely because 'something' has been cached. From `dep ssh`, run
-  `php artisan optimize:clear`.
-- If you have this issue: `Your serialized closure might have been modified or it's unsafe to be unserialized`, run
-  `php artisan route:clear`.
-- To reinstall a release, including all of its Composer dependencies, deploy the same version again.
+- **[Setting up deployment](docs/deployment-setup.md):** prepare your computer and a server. Do this once per site.
+- **[Deploying a release](docs/deploying.md):** tag a version, deploy it to staging and then beta, and roll it back.
 
 ## Development
 
@@ -168,28 +19,38 @@ This section is for development only and is not required to run the application 
 
 ### Branches and releases
 
-Each major version has its own long-lived branch (`v4`, `v5`, …). It is created when work on that version starts and
-is never deleted. These are often called release or maintenance branches.
+- **`master`** is always the newest major version, which is v4 for now. All new work branches off `master`, and its
+  pull requests target `master`. Releases of the newest version are tagged on `master`.
+- **`vX`** (for example `v3`) is the maintenance branch of an older major version. It only receives fixes, and that
+  version's releases are tagged on it. Maintain one only while sites still run that version.
 
-- **`master`** is the development branch for the current stable major version, which is v4 for now. New work branches
-  off `master`, and its pull requests target `master`.
-- **`vX`** (for example `v4`) is where that version's releases are tagged. When `master` is ready for a release, merge
-  it into `v4` and tag the release on `v4`.
-- **Starting the next major version:** create `v5` from `master`. Work for v5 then branches off and targets `v5`, while
-  `master` stays on the stable version (v4).
-- **Carrying v4 changes into v5:** anything added to v4 after `v5` was created must also reach v5. Merge `v4` into
-  `v5` to do this, which is called forward-porting. Use a merge rather than a rebase: `v5` is shared, and rebasing it
-  rewrites published commits, which needs a force-push and breaks everyone else's copy of the branch.
-- **When v5 becomes stable,** merge `v5` into `master`, so `master` becomes the development branch for v5.
+**Starting the next major version:** create a maintenance branch from `master` for the current version (`v4`), and push
+it. From then on, `master` is the next version (v5).
 
-Release tags follow the version and its stage. The release workflow marks betas and release candidates as GitHub
-pre-releases automatically:
+**Fixing an older version (backporting):** fix it on `master` first, so that the next version can't lose the fix. Then
+copy the commit to the older version and open a pull request that targets its branch:
 
-| Stage             | Tag example | GitHub release | Deploy with                        |
-|-------------------|-------------|----------------|------------------------------------|
-| Beta              | `v4.0.0b`   | Pre-release    | `dep deploy … --pre` or `--tag=…`  |
-| Release candidate | `v4.0.0rc1` | Pre-release    | `dep deploy … --pre` or `--tag=…`  |
-| Stable            | `v4.0.0`    | Latest         | `dep deploy …`                     |
+```bash
+git fetch origin
+git switch -c fix/my-fix-v3 origin/v3
+git cherry-pick -x <commit>   # -x records which commit it came from
+```
+
+If the problem doesn't exist on `master`, branch off `v3` and fix it there directly. Never merge `master` into a
+maintenance branch, as that would bring the newer version with it.
+
+Release tags follow the version and its stage. The release workflow marks alphas, betas and release candidates as
+GitHub pre-releases automatically:
+
+| Stage             | Tag example | GitHub release |
+|-------------------|-------------|----------------|
+| Alpha (staging)   | `v4.0.0a`   | Pre-release    |
+| Beta              | `v4.0.0b`   | Pre-release    |
+| Release candidate | `v4.0.0rc1` | Pre-release    |
+| Stable            | `v4.0.0`    | Latest         |
+
+Don't use release candidates while any v3 site still updates itself from **Admin → Settings**: those sites take them for
+stable releases.
 
 v3 was only released as betas and has no stable release. v4 is the next stable version.
 
@@ -227,6 +88,9 @@ php composer ziggy
 
 For development, `.env.example` points at [Mailpit](https://github.com/axllent/mailpit) (`MAIL_HOST=mailpit`, port `1025`).
 Open http://localhost:8025 to inspect captured mail. Production should override these (e.g. SES).
+
+Local development can set `QUEUE_CONNECTION=sync` to run jobs inline, without a worker. Shift changes are then logged
+straight away instead of once they have settled for 10 minutes.
 
 ### Notes:
 
