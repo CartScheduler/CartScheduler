@@ -19,24 +19,26 @@ This section is for development only and is not required to run the application 
 
 ### Branches and releases
 
-- **`master`** is always the newest major version, which is v4 for now. All new work branches off `master`, and its
-  pull requests target `master`. Releases of the newest version are tagged on `master`.
-- **`vX`** (for example `v3`) is the maintenance branch of an older major version. It only receives fixes, and that
-  version's releases are tagged on it. Maintain one only while sites still run that version.
+- **`master`** is always the next major version, which is v5 for now. All new work branches off `master`, and its
+  pull requests target `master`. Releases of that version are tagged on `master`.
+- **`vX`** (`v4` and `v3`) is the maintenance branch of an older major version. It only receives fixes, and that
+  version's releases are tagged on it. Maintain one only while sites still run that version. **v4 is the version to
+  deploy to sites until v5 is ready.**
 
-**Starting the next major version:** create a maintenance branch from `master` for the current version (`v4`), and push
-it. From then on, `master` is the next version (v5).
+**Starting the next major version:** create a maintenance branch from `master` for the current version (for example
+`v5`), and push it. From then on, `master` is the version after it (v6). Then update the version numbers in this section
+and in [Deploying a release](docs/deploying.md).
 
 **Fixing an older version (backporting):** fix it on `master` first, so that the next version can't lose the fix. Then
 copy the commit to the older version and open a pull request that targets its branch:
 
 ```bash
 git fetch origin
-git switch -c fix/my-fix-v3 origin/v3
+git switch -c fix/my-fix-v4 origin/v4
 git cherry-pick -x <commit>   # -x records which commit it came from
 ```
 
-If the problem doesn't exist on `master`, branch off `v3` and fix it there directly. Never merge `master` into a
+If the problem doesn't exist on `master`, branch off `v4` and fix it there directly. Never merge `master` into a
 maintenance branch, as that would bring the newer version with it.
 
 Release tags follow the version and its stage. The release workflow marks alphas, betas and release candidates as

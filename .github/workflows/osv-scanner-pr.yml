@@ -2,7 +2,7 @@ name: OSV-Scanner PR Scan
 
 on:
   pull_request:
-    branches: [master]
+    branches: [ master, "v[0-9]*" ]
   merge_group:
     branches: [master]
 
