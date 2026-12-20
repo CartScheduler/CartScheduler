@@ -28,7 +28,7 @@ const details: App.Data.UserAdminData = {
   year_of_birth: 1980,
   serving_as: "regular pioneer" as App.Enums.ServingAs,
   marital_status: "married" as App.Enums.MaritalStatus,
-  responsible_brother: false as unknown as string,
+  responsible_brother: false,
   is_enabled: true,
   is_unrestricted: false,
   has_logged_in: true,

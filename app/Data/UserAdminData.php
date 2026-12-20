@@ -27,7 +27,7 @@ class UserAdminData extends Data
         public Appointment|Optional $appointment,
         public ServingAs|Optional $serving_as,
         public MaritalStatus|Optional $marital_status,
-        public string|Optional $responsible_brother,
+        public bool|Optional $responsible_brother,
         /** @var Collection<UserVacationData> */
         public Collection|Optional $vacations,
         public AvailabilityData|Optional $availability,

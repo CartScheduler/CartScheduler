@@ -1152,3 +1152,16 @@ test('a name must be on one line', function (string $name) {
     'a carriage return' => ["Bob\rSmith"],
     'a tab' => ["Bob\tSmith"],
 ]);
+
+test('the edit page receives responsible brother as a boolean, which the checkbox needs', function (bool $isResponsible) {
+    $admin = User::factory()->enabled()->adminRoleUser()->create();
+    $user = User::factory()->enabled()->male()->state(['responsible_brother' => $isResponsible])->create();
+
+    $this->actingAs($admin)
+        ->get("/admin/users/$user->id/edit")
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('editUser.responsible_brother', $isResponsible));
+})->with([
+    'trained' => [true],
+    'not trained' => [false],
+]);

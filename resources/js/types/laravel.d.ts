@@ -125,7 +125,7 @@ declare namespace App.Data {
     marital_status?: App.Enums.MaritalStatus;
     appointment?: App.Enums.Appointment;
     serving_as?: App.Enums.ServingAs;
-    responsible_brother?: string;
+    responsible_brother?: boolean;
     birth_year?: number;
     shift_id?: number;
     shift_date?: string;
@@ -331,7 +331,7 @@ declare namespace App.Data {
     appointment?: App.Enums.Appointment;
     serving_as?: App.Enums.ServingAs;
     marital_status?: App.Enums.MaritalStatus;
-    responsible_brother?: string;
+    responsible_brother?: boolean;
     vacations?: Array<App.Data.UserVacationData>;
     availability?: App.Data.AvailabilityData;
     spouse?: App.Data.SpouseAdminData;

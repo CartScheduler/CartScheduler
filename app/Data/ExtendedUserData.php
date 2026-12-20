@@ -24,7 +24,7 @@ class ExtendedUserData extends Data
         public MaritalStatus|Optional $marital_status,
         public Appointment|Optional $appointment,
         public ServingAs|Optional $serving_as,
-        public string|Optional $responsible_brother,
+        public bool|Optional $responsible_brother,
         public int|Optional $birth_year,
         public int|Optional $shift_id,
         public string|Optional $shift_date,
