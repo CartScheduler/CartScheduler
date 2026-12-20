@@ -12,14 +12,14 @@ replace them with the names in your `hosts.yml`.
 > [!IMPORTANT]
 > Always name the version with `--tag`. Without it, Deployer picks the newest stable release, which is still an old v2
 > version because v3 and v4 have only been released as betas. `--pre` picks the newest release of any major version, so
-> it can choose a v3 fix for a v4 site, or v4 for a v3 site.
+> it can choose a v3 fix for a v4 site, or an unfinished v5 for a v4 site.
 
 ## 1. Release an alpha
 
-Check that CI has passed on the branch, then tag it. For v4, that branch is `master`:
+Check that CI has passed on the branch, then tag it. v4 is released from the `v4` branch, and v5 from `master`:
 
 ```bash
-git switch master && git pull
+git switch v4 && git pull
 git tag -a v4.1.0a -m "v4.1.0a"
 git push origin v4.1.0a
 ```
@@ -65,7 +65,7 @@ tag that has been released.
 
 ## 5. Release the beta and deploy it
 
-Tag the commit that you tested on staging, not whatever is on `master` by now:
+Tag the commit that you tested on staging, not whatever is on the branch by now:
 
 ```bash
 git tag -a v4.1.0b -m "v4.1.0b" "v4.1.0a^{commit}"
