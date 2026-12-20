@@ -22,7 +22,9 @@ yarn-error.log
 /.taskmaster
 /.windsurf*
 /z-deployment-test
-/docs
+# Local notes stay out of the repository, except the deployment guides
+/docs/*
+!/docs/deploy*.md
 /components.d.ts
 
 # Logs
