@@ -54,11 +54,11 @@ describe("MoveUserField", () => {
   });
 
   it.each([
-    ["07:45", false],
-    ["07:46", true],
+    ["08:29", false],
+    ["08:30", true],
     ["09:00", true],
-    ["09:44", true],
-    ["09:45", false],
+    ["09:30", true],
+    ["09:31", false],
   ])("a shift starting at %s is offered: %s", (startTime, isOffered) => {
     expect(offered([emptyShift({ startTime: Temporal.PlainTime.from(startTime) })])).toHaveLength(isOffered ? 1 : 0);
   });

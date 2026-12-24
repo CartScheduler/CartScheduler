@@ -853,3 +853,29 @@ test('fail move volunteer to disabled shift', function () {
     expect($shifts[0]->users)->toHaveCount(3);
     expect($shifts[1]->users)->toHaveCount(2);
 });
+
+test('a volunteer can move to a shift that starts up to 30 minutes either way', function (string $startTime, bool $isAllowed) {
+    $locations = Location::factory()->allPublishers()->count(2)->has(Shift::factory()->everyDay9am())->create();
+    [$oldShift, $newShift] = $locations->map->shifts->flatten()->all();
+    $newShift->update(['start_time' => $startTime]);
+    $volunteer = User::factory()->enabled()->create();
+    $admin = User::factory()->adminRoleUser()->create();
+    $date = now()->addDay()->toDateString();
+    $oldShift->attachUserOnDate($volunteer, $date, $admin, AssignmentSource::Admin);
+
+    $response = $this->actingAs($admin)->putJson('/admin/move-volunteer-to-shift', [
+        'date' => $date,
+        'location_id' => $newShift->location_id,
+        'shift_id' => $newShift->id,
+        'old_shift_id' => $oldShift->id,
+        'user_id' => $volunteer->id,
+    ]);
+
+    $isAllowed ? $response->assertSuccessful() : $response->assertJsonValidationErrors('shift_id');
+    $this->assertDatabaseHas('shift_user', ['user_id' => $volunteer->id, 'shift_id' => $isAllowed ? $newShift->id : $oldShift->id]);
+})->with([
+    '31 minutes earlier' => ['08:29:00', false],
+    '30 minutes earlier' => ['08:30:00', true],
+    '30 minutes later' => ['09:30:00', true],
+    '31 minutes later' => ['09:31:00', false],
+]);
