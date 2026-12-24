@@ -18,8 +18,7 @@ class AdminAvailableShiftsController extends Controller
     ) {}
 
     /**
-     * With `?day_only=1` it returns only the chosen day's locations. The free places cover the whole month, so the
-     * calendar needs them again only when the month changes.
+     * Returns the chosen day's locations, and the free places for the whole of that month.
      */
     public function __invoke(Request $request, string $shiftDate)
     {
@@ -37,10 +36,6 @@ class AdminAvailableShiftsController extends Controller
         }
 
         $locations = $this->getLocationsForShifts->execute($selectedDate->toDateString());
-
-        if ($request->boolean('day_only')) {
-            return ['locations' => LocationData::collect($locations)];
-        }
 
         $selectedDate->startOfMonth();
         $endDate = $selectedDate->clone()->endOfMonth();

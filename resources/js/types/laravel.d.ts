@@ -56,6 +56,7 @@ declare namespace App.Data {
     maxDateReservation: string;
   };
   export type DayShiftsData = {
+    freeShifts: { [date: string]: App.Data.AvailableShiftMetaData };
     locations: Array<App.Data.LocationData>;
     maxDateReservation: string;
   };

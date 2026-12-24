@@ -32,15 +32,17 @@ const ownShift = (date: string, locationId: number) => ({
   [date]: { [locationId * 10]: [{ volunteer_id: 1, location_id: locationId, start_time: "09:00:00", end_time: "12:00:00" }] },
 });
 
-const day = (locationId: number, maxDateReservation: string | undefined = "2025-10-31") => ({
-  data: { locations: [location(locationId)], maxDateReservation },
+const freePlaces = (volunteerCount: number) => ({ volunteer_count: volunteerCount, max_allowed: 2, has_availability: volunteerCount < 2 });
+
+const day = (locationId: number, maxDateReservation: string | undefined = "2025-10-31", freeShifts = {}) => ({
+  data: { locations: [location(locationId)], freeShifts, maxDateReservation },
 });
 
 const everything = (locationId: number, volunteerCount = 0, maxDateReservation: string | undefined = "2025-10-31") => ({
   data: {
     ...day(locationId, maxDateReservation).data,
     shifts: { ...ownShift("2025-09-16", 1), ...ownShift("2025-09-20", 2) },
-    freeShifts: { "2025-09-15": { volunteer_count: volunteerCount, max_allowed: 2, has_availability: true } },
+    freeShifts: { "2025-09-15": freePlaces(volunteerCount), "2025-10-20": freePlaces(0) },
   },
 });
 
@@ -84,22 +86,21 @@ describe("useLocationFilter requests", () => {
     vi.useRealTimers();
   });
 
-  it("asks only for the day when a volunteer picks another date, and keeps the calendar", async () => {
+  it("asks only for the day when a volunteer picks another date, and updates that month's free places", async () => {
     const filter = setup();
-    get.mockResolvedValueOnce(everything(1)).mockResolvedValueOnce(day(2));
+    get.mockResolvedValueOnce(everything(1)).mockResolvedValueOnce(day(2, undefined, { "2025-10-20": freePlaces(2) }));
 
     await filter.getShifts();
-    const calendar = filter.freeShifts.value;
     const ownShifts = filter.serverDates.value;
     await pick(filter, "2025-10-20");
 
     expect(get.mock.calls).toEqual([["shifts/2025-09-15", undefined], ["shifts/2025-10-20", DAY_ONLY]]);
     expect(filter.locations.value.map((l) => l.id)).toEqual([2]);
-    expect(filter.freeShifts.value).toBe(calendar);
+    expect(filter.freeShifts.value).toEqual({ "2025-09-15": freePlaces(0), "2025-10-20": freePlaces(2) });
     expect(filter.serverDates.value).toBe(ownShifts);
   });
 
-  it("asks for the free places again when an admin changes month", async () => {
+  it("asks for everything each time an admin picks a date", async () => {
     const filter = setup(true);
     get.mockResolvedValue(everything(1));
 
@@ -110,9 +111,9 @@ describe("useLocationFilter requests", () => {
 
     expect(get.mock.calls.map(([path, config]) => [path, config !== undefined])).toEqual([
       ["admin.assigned-shifts/2025-09-15", false],
-      ["admin.assigned-shifts/2025-09-20", true],
+      ["admin.assigned-shifts/2025-09-20", false],
       ["admin.assigned-shifts/2025-10-01", false],
-      ["admin.assigned-shifts/2025-10-02", true],
+      ["admin.assigned-shifts/2025-10-02", false],
     ]);
   });
 

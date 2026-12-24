@@ -1,6 +1,6 @@
 import { useEventListener } from "@vueuse/core";
 import axios from "axios";
-import { endOfDay, format, formatISO, isAfter, isBefore, isSameDay, parse, setHours } from "date-fns";
+import { endOfDay, formatISO, isAfter, isBefore, isSameDay, parse, setHours } from "date-fns";
 import { utcToZonedTime } from "date-fns-tz";
 import { computed, ref, shallowRef, triggerRef, watch } from "vue";
 import type { Ref } from "vue";
@@ -59,21 +59,19 @@ export default function(timezone: Ref<string>, canAdmin = false, initialDate?: D
   let loaderTimeout: ReturnType<typeof setTimeout> | undefined;
   /** When the calendar data was last fetched. */
   let calendarLoadedAt = 0;
-  /** The calendar data fetched last, or being fetched. Undefined when there is none, so the next request gets it. */
-  let calendarPeriod: string | undefined;
-
-  /** Admins get the free places for one month at a time, and volunteers for every day they can book. */
-  const periodFor = (day: Date) => canAdmin ? format(day, "yyyy-MM") : "all";
+  /** Whether the calendar data has been fetched, or is being fetched. If not, the next request gets it. */
+  let hasCalendar = false;
 
   /**
-   * Fetches the chosen day, and by default the calendar data as well: free places and the volunteer's own shifts.
+   * Fetches the chosen day, and by default all the calendar data: free places and the volunteer's own shifts. With
+   * dayOnly, the calendar data is only the free places for the rest of that month.
    */
   const fetchShifts = async (showLoader: boolean, dayOnly: boolean) => {
     const request = ++latestRequest;
     const requestedDate = date.value;
     if (!dayOnly) {
       latestCalendarRequest = request;
-      calendarPeriod = periodFor(requestedDate);
+      hasCalendar = true;
     }
 
     if (showLoader) {
@@ -99,14 +97,15 @@ export default function(timezone: Ref<string>, canAdmin = false, initialDate?: D
         serverLocations.value = data.locations;
         loadedDate.value = requestedDate;
       }
-      if ("freeShifts" in data) {
+      if (!dayOnly) {
         if (request === latestCalendarRequest) {
-          serverDates.value = data.shifts;
+          serverDates.value = (data as App.Data.AvailableShiftsData).shifts;
           freeShifts.value = data.freeShifts;
           maxReservationDate.value = maxDate;
           calendarLoadedAt = Date.now();
         }
       } else if (request === latestRequest) {
+        freeShifts.value = { ...freeShifts.value, ...data.freeShifts };
         // The volunteer's shifts have not changed, but whatever is worked out from them also depends on the day.
         triggerRef(serverDates);
         // More dates have been released since the calendar was loaded.
@@ -114,7 +113,7 @@ export default function(timezone: Ref<string>, canAdmin = false, initialDate?: D
       }
     } catch (e) {
       if (request === latestCalendarRequest) {
-        calendarPeriod = undefined;
+        hasCalendar = false;
       }
       throw e;
     } finally {
@@ -140,7 +139,8 @@ export default function(timezone: Ref<string>, canAdmin = false, initialDate?: D
       return;
     }
 
-    void fetchShifts(true, calendarPeriod === periodFor(newDate));
+    // An admin's calendar data is only the free places for the month, so they always need all of it.
+    void fetchShifts(true, hasCalendar && !canAdmin);
   }, { flush: "post" });
 
   /**
