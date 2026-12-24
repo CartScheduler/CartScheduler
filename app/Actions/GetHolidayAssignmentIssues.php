@@ -102,11 +102,8 @@ class GetHolidayAssignmentIssues
     {
         return ShiftUser::query()
             ->select('shift_user.*')
-            ->join('shifts', 'shifts.id', '=', 'shift_user.shift_id')
-            ->join('locations', 'locations.id', '=', 'shifts.location_id')
+            ->joinEnabledShift()
             ->join('users', 'users.id', '=', 'shift_user.user_id')
-            ->where('shifts.is_enabled', true)
-            ->where('locations.is_enabled', true)
             ->where('users.is_enabled', true)
             ->where('shift_user.shift_date', '>=', today()->toDateString())
             ->where(fn (Builder $query) => ShiftUser::whereShiftRunsOnAssignmentDate($query))

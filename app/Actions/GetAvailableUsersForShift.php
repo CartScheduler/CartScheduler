@@ -39,14 +39,8 @@ class GetAvailableUsersForShift
             ->leftJoinSub(query: $this->lastShifts(), as: 'last_shift', first: 'last_shift.user_id', operator: '=', second: 'users.id')
             ->where('users.is_enabled', true)
             ->whereDoesntHave('bookings', fn (Builder $query) => $query
-                ->join(table: 'shifts', first: fn (JoinClause $join) => $join
-                    ->on('shift_user.shift_id', '=', 'shifts.id')
-                    ->where('shifts.is_enabled', true)
-                )
-                ->join(table: 'locations', first: 'shifts.location_id', operator: '=', second: 'locations.id')
+                ->joinEnabledShift()
                 ->where('shift_date', $date)
-                ->where('shifts.is_enabled', true)
-                ->where('locations.is_enabled', true)
                 ->whereIn('shift_id', $overlappingShifts)
                 ->when($canOnlyBrothersRegister, fn (Builder $query) => $query
                     ->where('users.gender', 'male')
@@ -172,7 +166,7 @@ class GetAvailableUsersForShift
             ->selectRaw('SUM(num_thursdays) AS filled_thursdays')
             ->selectRaw('SUM(num_fridays) AS filled_fridays')
             ->selectRaw('SUM(num_saturdays) AS filled_saturdays')
-            ->fromSub(fn (QueryBuilder $query) => $query
+            ->fromSub(ShiftUser::query()
                 ->selectRaw('user_id')
                 ->selectRaw('IF(DAYOFWEEK(shift_user.shift_date) = 1, 1, 0) AS num_sundays')
                 ->selectRaw('IF(DAYOFWEEK(shift_user.shift_date) = 2, 1, 0) AS num_mondays')
@@ -181,12 +175,8 @@ class GetAvailableUsersForShift
                 ->selectRaw('IF(DAYOFWEEK(shift_user.shift_date) = 5, 1, 0) AS num_thursdays')
                 ->selectRaw('IF(DAYOFWEEK(shift_user.shift_date) = 6, 1, 0) AS num_fridays')
                 ->selectRaw('IF(DAYOFWEEK(shift_user.shift_date) = 7, 1, 0) AS num_saturdays')
-                ->from('shift_user')
-                ->join(table: 'shifts', first: 'shift_user.shift_id', operator: '=', second: 'shifts.id')
-                ->join(table: 'locations', first: 'shifts.location_id', operator: '=', second: 'locations.id')
+                ->joinEnabledShift()
                 ->whereBetween('shift_date', [$date->clone()->startOfMonth(), $date->clone()->endOfMonth()])
-                ->where('shifts.is_enabled', true)
-                ->where('locations.is_enabled', true)
                 ->groupBy('user_id', 'shift_date'), as: 'shift_count')
             ->groupBy('user_id'),
             as: 'filled_shifts',

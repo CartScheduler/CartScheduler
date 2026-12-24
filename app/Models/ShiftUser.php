@@ -58,6 +58,22 @@ class ShiftUser extends Pivot
     }
 
     /**
+     * Joins the shift and its location, keeping only assignments where both are enabled. Use it when a query needs
+     * columns from `shifts` or `locations`. It does not check that the shift runs on the assignment date: add
+     * whereShiftRunsOnAssignmentDate() for that, or use onShiftThatRuns() when no columns are needed.
+     *
+     * @param  Builder<ShiftUser>  $query
+     */
+    public function scopeJoinEnabledShift(Builder $query): void
+    {
+        $query
+            ->join('shifts', 'shifts.id', '=', 'shift_user.shift_id')
+            ->join('locations', 'locations.id', '=', 'shifts.location_id')
+            ->where('shifts.is_enabled', true)
+            ->where('locations.is_enabled', true);
+    }
+
+    /**
      * Only assignments a volunteer can actually turn up for: their shift and its location are enabled, and the shift
      * runs on the assignment date. Emails about assignments use this so none mentions a shift that does not happen.
      *
