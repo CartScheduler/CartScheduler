@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/vue";
+import { Temporal } from "temporal-polyfill";
 import { describe, expect, it, vi } from "vitest";
 import LocationPanel from "@/Pages/Components/Dashboard/LocationPanel.vue";
 import type { Location, Shift } from "@/Composables/useLocationFilter";
@@ -34,7 +35,7 @@ const renderPanel = (props: Record<string, unknown> = {}) => render(LocationPane
     location,
     isRostered: false,
     isRestricted: false,
-    date: new Date("2025-09-15T09:00:00"),
+    date: Temporal.PlainDate.from("2025-09-15"),
     user,
     ...props,
   },

@@ -1,11 +1,26 @@
-import { router } from "@inertiajs/vue3";
+import { router, usePage } from "@inertiajs/vue3";
 import { defaultOptions } from "primevue/config";
+import { Temporal } from "temporal-polyfill";
 import PrimeVuePreset from "./primevue-customisations.js";
 import type { PrimeVueConfiguration, PrimeVueLocaleOptions } from "primevue/config";
 import type { App } from "vue";
 
 /** Monday, as Date.getDay() numbers it. Used until the site's own setting is known. */
 export const DEFAULT_WEEK_STARTS_ON = 1;
+
+type DayContext = { date: { day: number; month: number; year: number }; today: boolean };
+
+/** PrimeVue marks the device's today, which can be another day than the site's. */
+const isSiteToday = ({ date, today }: DayContext): boolean => {
+  // Not every page is sent the site's time zone.
+  const timeZone = (usePage().props as Partial<ReturnType<typeof usePage>["props"]> | undefined)?.shiftAvailability?.timezone;
+  if (!timeZone) {
+    return today;
+  }
+  const siteToday = Temporal.Now.plainDateISO(timeZone);
+
+  return siteToday.day === date.day && siteToday.month === date.month + 1 && siteToday.year === date.year;
+};
 
 /**
  * The options the app installs PrimeVue with. They live here, not inline in
@@ -19,6 +34,11 @@ export const primeVueOptions = (weekStartsOn: number = DEFAULT_WEEK_STARTS_ON): 
     // PrimeVue always ships a default locale; its type just marks it optional.
     ...defaultOptions.locale as PrimeVueLocaleOptions,
     firstDayOfWeek: weekStartsOn,
+  },
+  pt: {
+    datepicker: {
+      day: ({ context }: { context: DayContext }) => ({ class: { "site-today": isSiteToday(context) } }),
+    },
   },
   theme: {
     preset: PrimeVuePreset,

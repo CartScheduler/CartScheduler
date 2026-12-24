@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { breakpointsTailwind, useBreakpoints } from "@vueuse/core";
-import { format, parseISO } from "date-fns";
+import { Temporal } from "temporal-polyfill";
 import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
-import useSiteToday from "@/Composables/useSiteToday";
+import useSiteClock from "@/Composables/useSiteClock";
 import getShiftItem from "@/Pages/Components/Dashboard/lib/getShiftItem";
 import ShiftDetailOverlay from "@/Pages/Components/Dashboard/ShiftDetailOverlay.vue";
 import alignToScrollContainers from "@/Utils/alignToScrollContainers";
+import { formatDayOfMonth, shortMonthName } from "@/Utils/dates";
 import relativeDateToNow from "@/Utils/relativeDateToNow";
 import type { Location } from "@/Composables/useLocationFilter";
 import type { ShiftItem } from "@/Pages/Components/Dashboard/lib/getShiftItem";
@@ -24,15 +25,16 @@ defineEmits<{
   toggleReservation: [locationId: number, shiftId: number, toggleOn: boolean];
 }>();
 
-const siteToday = useSiteToday();
+const { siteToday } = useSiteClock();
 const root = useTemplateRef<HTMLElement>("root");
 const isDetailOpen = ref(false);
 
-const parseShiftsOnDate = (shiftGroup: App.Data.AvailableShiftsData["shifts"][string], currentDate: Date): ShiftItem[] => {
+const parseShiftsOnDate = (shiftGroup: App.Data.AvailableShiftsData["shifts"][string], date: Temporal.PlainDate): ShiftItem[] => {
   return Object.values(shiftGroup)
     .flat()
-    .map((shift) => getShiftItem(shift, currentDate))
-    .sort((a, b) => a.date.getTime() - b.date.getTime());
+    // Times such as "09:00:00" sort correctly as text.
+    .sort((a, b) => a.start_time.localeCompare(b.start_time))
+    .map((shift) => getShiftItem(shift, date));
 };
 
 const shifts = computed<Map<string, Array<ShiftItem>>>(() => {
@@ -40,27 +42,21 @@ const shifts = computed<Map<string, Array<ShiftItem>>>(() => {
   if (!markerDates) return map;
 
   const today = siteToday();
-  const mappedShifts = Object.keys(markerDates)
-    .map((date) => ({
-      // keys are plain calendar dates (Y-m-d) in the app timezone; parse as a local date
-      // so the timeline shows the correct day rather than shifting to the previous one.
-      date: parseISO(date),
-      shiftGroup: markerDates[date],
-    }))
-    .sort((a, b) => a.date.getTime() - b.date.getTime());
 
-  for (const date of mappedShifts) {
-    if (!date.shiftGroup) continue;
+  // The keys are plain Y-m-d dates, which sort correctly as text.
+  for (const key of Object.keys(markerDates).sort()) {
+    const shiftGroup = markerDates[key];
+    if (!shiftGroup) continue;
 
-    const shiftDate = date.date;
+    const shiftDate = Temporal.PlainDate.from(key);
 
     map.set(
       [
         relativeDateToNow(shiftDate, today),
-        format(shiftDate, "do"),
-        format(shiftDate, "MMM"),
+        formatDayOfMonth(shiftDate),
+        shortMonthName(shiftDate),
       ],
-      parseShiftsOnDate(date.shiftGroup, shiftDate),
+      parseShiftsOnDate(shiftGroup, shiftDate),
     );
   }
   return map;

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { router } from "@inertiajs/vue3";
+import { Temporal } from "temporal-polyfill";
 import { useGlobalState } from "@/store";
 
 const emit = defineEmits<{
@@ -14,7 +15,7 @@ const checkAvailability = () => {
 };
 
 const checkLater = () => {
-  state.value.dismissedAvailabilityOn = new Date();
+  state.value.dismissedAvailabilityOn = Temporal.Now.instant().toString();
   emit("check-later");
 };
 </script>

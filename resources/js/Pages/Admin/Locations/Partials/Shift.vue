@@ -4,11 +4,13 @@ import { isAxiosError } from "axios";
 import { useConfirm } from "primevue";
 import { computed, useId } from "vue";
 import { useDarkMode } from "@/Composables/useDarkMode";
+import useSiteClock from "@/Composables/useSiteClock";
 import useToast from "@/Composables/useToast";
 import JetInputError from "@/Jetstream/InputError.vue";
 import JetLabel from "@/Jetstream/Label.vue";
 import JetSectionBorder from "@/Jetstream/SectionBorder.vue";
 import dateStringToDateObject from "@/Utils/dateStringToDateObject";
+import { toPickerDate } from "@/Utils/pickerDate";
 import { requestFailureMessage } from "@/Utils/requestFailure";
 import type { DayKey } from "@/Pages/Admin/Locations/Partials/dayKeys";
 import type { FormErrors } from "@/types/types";
@@ -34,6 +36,8 @@ const confirm = useConfirm();
 
 const availableFrom = dateStringToDateObject(shift, "available_from");
 const availableTo = dateStringToDateObject(shift, "available_to");
+
+const { siteToday } = useSiteClock();
 
 const prefixTime = (time: number) => {
   if (time < 10) {
@@ -196,6 +200,7 @@ const confirmDelete = (event: Event) => {
                        icon-display="input"
                        v-model="availableFrom"
                        date-format="d M yy"
+                       @todayClick="availableFrom = toPickerDate(siteToday())"
                        @clearClick="availableFrom = undefined" />
           <div class="text-xs text-gray-500">Optional</div>
           <JetInputError :message="errors[`shifts.${index}.available_from`]" class="mt-2" />
@@ -208,6 +213,7 @@ const confirmDelete = (event: Event) => {
                        icon-display="input"
                        v-model="availableTo"
                        date-format="d M yy"
+                       @todayClick="availableTo = toPickerDate(siteToday())"
                        @clearClick="availableTo = undefined" />
           <div class="text-xs text-gray-500">Optional</div>
           <JetInputError :message="errors[`shifts.${index}.available_to`]" class="mt-2" />

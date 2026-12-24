@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/vue";
+import { Temporal } from "temporal-polyfill";
 import { describe, expect, it } from "vitest";
 import ShiftTimelineView from "@/Pages/Components/Dashboard/ShiftTimelineView.vue";
 import type { Location } from "@/Composables/useLocationFilter";
@@ -8,7 +9,7 @@ const selectedShift = {
   locationId: 7,
   startTime: "9:00 AM",
   formattedDate: "2025-09-15",
-  date: new Date("2025-09-15T09:00:00"),
+  date: Temporal.PlainDate.from("2025-09-15"),
 } as SelectedShift;
 
 const locations = [{ id: 7, name: "Town Square" }] as unknown as Location[];
@@ -36,7 +37,7 @@ const renderView = (
     isRestricted: false,
     isNotMobile: true,
     isShiftDataResolved: true,
-    date: new Date("2025-09-15T09:00:00"),
+    date: Temporal.PlainDate.from("2025-09-15"),
     // Only the uuid is read, but the prop is the whole shared user.
     user: { id: 1, uuid: "u1", name: "Volunteer", email: "v@example.test", gender: "male", two_factor_enabled: false },
     userShiftLocations: new Set<number>([7]),

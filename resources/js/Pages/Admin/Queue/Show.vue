@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { Link, router, usePoll } from "@inertiajs/vue3";
 import { useClipboard } from "@vueuse/core";
-import { format, formatDistanceToNow, parseISO } from "date-fns";
+import { Temporal } from "temporal-polyfill";
 import { computed, ref } from "vue";
 import FailedBadge from "@/Components/FailedBadge.vue";
+import useSiteClock from "@/Composables/useSiteClock";
+import { timeAgo } from "@/Utils/dates";
 
 type Paginated<T> = {
   data: T[];
@@ -46,8 +48,7 @@ const remove = (uuid: string) => {
   });
 };
 
-const formatDate = (value: string) => format(parseISO(value), "d MMM yyyy, h:mm a");
-const ago = (value: string | null | undefined) => (value ? `${formatDistanceToNow(parseISO(value))} ago` : "never");
+const { formatMoment } = useSiteClock();
 
 const stateLabel = { waiting: "Waiting", processing: "In progress", delayed: "Retrying later" } as const;
 const stateClass = {
@@ -68,7 +69,7 @@ const details = computed(() => [
   `Worker last ran: ${status.worker_last_ran_at ?? "never"}`,
   `Jobs: ${status.waiting} waiting, ${status.processing} in progress, ${status.delayed} retrying later, ${status.failed} failed`,
   `Site: ${window.location.origin}`,
-  `Checked: ${new Date().toISOString()}`,
+  `Checked: ${Temporal.Now.instant().toString({ smallestUnit: "second" })}`,
 ].join("\n"));
 </script>
 
@@ -123,7 +124,7 @@ const details = computed(() => [
         <div class="text-3xl font-semibold tabular-nums">{{ status.waiting }}</div>
         <div class="text-sm text-gray-600 dark:text-gray-300">Waiting</div>
         <div v-if="status.oldest_waiting_since" class="text-xs text-gray-500 dark:text-gray-400">
-          Oldest {{ ago(status.oldest_waiting_since) }}
+          Oldest {{ timeAgo(status.oldest_waiting_since) }}
         </div>
       </div>
       <div class="card">
@@ -162,7 +163,7 @@ const details = computed(() => [
                 <span class="font-medium">{{ job.name }}</span>
               </div>
               <div class="mt-1 text-sm text-gray-600 dark:text-gray-300">
-                <span v-if="job.recipient">To {{ job.recipient }} · </span>Failed {{ formatDate(job.failed_at) }}
+                <span v-if="job.recipient">To {{ job.recipient }} · </span>Failed {{ formatMoment(job.failed_at) }}
               </div>
             </div>
             <div class="flex shrink-0 gap-2">
@@ -222,7 +223,7 @@ const details = computed(() => [
             <span v-if="job.recipient" class="text-sm text-gray-600 dark:text-gray-300 truncate">to {{ job.recipient }}</span>
           </div>
           <div class="text-sm text-gray-600 dark:text-gray-300">
-            Queued {{ ago(job.queued_at) }}<span v-if="job.attempts"> · {{ job.attempts }} attempt{{ job.attempts === 1 ? "" : "s" }}</span>
+            Queued {{ timeAgo(job.queued_at) }}<span v-if="job.attempts"> · {{ job.attempts }} attempt{{ job.attempts === 1 ? "" : "s" }}</span>
           </div>
         </li>
       </ul>

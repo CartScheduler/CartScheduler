@@ -1,10 +1,11 @@
+import { Temporal } from "temporal-polyfill";
 import { describe, expect, it } from "vitest";
 import { nextTick, ref, shallowRef } from "vue";
 import useRosteredLocations from "@/Pages/Components/Dashboard/composables/useRosteredLocations";
 import type { ShiftItem as SelectedShift } from "@/Pages/Components/Dashboard/lib/getShiftItem";
 import type { DateMark } from "@/types/types";
 
-const SELECTED_DATE = new Date("2025-09-15T12:00:00");
+const SELECTED_DATE = Temporal.PlainDate.from("2025-09-15");
 
 const location = (id: number): App.Data.LocationData => ({ id } as App.Data.LocationData);
 
@@ -80,7 +81,7 @@ describe("useRosteredLocations", () => {
 
   it("syncs the expanded panel and date when selectedShift changes", async () => {
     const { date, roster } = setup();
-    const newShiftDate = new Date("2025-09-20T09:00:00");
+    const newShiftDate = Temporal.PlainDate.from("2025-09-20");
 
     roster.selectedShift.value = { locationId: 5, date: newShiftDate } as SelectedShift;
     await nextTick();

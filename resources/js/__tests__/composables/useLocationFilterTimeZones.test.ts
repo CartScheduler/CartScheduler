@@ -1,5 +1,5 @@
 import axios from "axios";
-import { format } from "date-fns";
+import { Temporal } from "temporal-polyfill";
 import { describe, expect, it, vi } from "vitest";
 import { effectScope, nextTick, ref } from "vue";
 import { setDevice } from "@/__tests__/utils/deviceTimeZone";
@@ -56,7 +56,7 @@ describe("a device in another time zone than the site", () => {
 
     await filter.getShifts();
 
-    expect(format(filter.maxReservationDate.value!, "yyyy-MM-dd HH:mm")).toBe("2025-10-31 23:59");
+    expect(filter.maxReservationDate.value?.toString()).toBe("2025-10-31");
   });
 
   it.each(everyPair)("sees a shift only on the days it runs: site $site, device $device", async ({ site, device }) => {
@@ -67,7 +67,7 @@ describe("a device in another time zone than the site", () => {
 
     const daysSeen: number[] = [];
     for (let day = 15; day <= 22; day++) {
-      filter.date.value = new Date(2025, 8, day, 12);
+      filter.date.value = Temporal.PlainDate.from({ year: 2025, month: 9, day });
       for (let tick = 0; tick < 10; tick++) {
         await nextTick();
       }

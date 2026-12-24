@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import LocationDetails from "@/Pages/Components/Dashboard/LocationDetails.vue";
+import type { Temporal } from "temporal-polyfill";
 import type { Location } from "@/Composables/useLocationFilter";
 import type { AuthUser } from "@/types/laravel-request-helpers";
 
@@ -7,7 +8,7 @@ defineProps<{
   location: Location;
   isRostered: boolean;
   isRestricted: boolean;
-  date: Date;
+  date: Temporal.PlainDate;
   user: AuthUser;
 }>();
 

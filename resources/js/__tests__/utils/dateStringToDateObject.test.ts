@@ -1,101 +1,42 @@
-import { format, parse } from "date-fns";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { Temporal } from "temporal-polyfill";
+import { describe, expect, it } from "vitest";
 import { ref } from "vue";
+import { setDevice } from "@/__tests__/utils/deviceTimeZone";
 import dateStringToDateObject from "@/Utils/dateStringToDateObject";
+import { toPickerDate } from "@/Utils/pickerDate";
 
-vi.mock("date-fns", () => ({
-  format: vi.fn().mockReturnValue("2025-09-15"),
-  parse: vi.fn().mockReturnValue(new Date("2025-09-15")),
-}));
+const makeShift = (dates: Partial<App.Data.ShiftAdminData> = {}) => ref({ ...dates } as App.Data.ShiftAdminData);
 
 describe("dateStringToDateObject", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
+  it.each(["America/Los_Angeles", "Pacific/Kiritimati", "UTC"])("gives the picker the same day on a device in %s", (device) => {
+    setDevice(device, "2025-09-01T00:00:00Z");
+    const shift = makeShift({ available_from: "2025-09-10", available_to: "2025-09-20" });
+
+    const from = dateStringToDateObject(shift, "available_from").value;
+    const to = dateStringToDateObject(shift, "available_to").value;
+
+    expect([from?.getFullYear(), from?.getMonth(), from?.getDate()]).toEqual([2025, 8, 10]);
+    expect(to?.getDate()).toBe(20);
   });
 
-  it("returns current date when shift is undefined", () => {
-    const shift = ref<App.Data.ShiftAdminData>({
-      day_friday: false,
-      day_monday: false,
-      day_saturday: false,
-      day_sunday: false,
-      day_thursday: false,
-      day_tuesday: false,
-      day_wednesday: false,
-      end_time: "",
-      is_enabled: false,
-      location_id: 0,
-      start_time: "",
-      available_from: "2025-09-10",
-      available_to: "2025-09-20",
-    });
-
-    expect(dateStringToDateObject(shift, "available_from").value).toBeInstanceOf(Date);
-    expect(parse).toHaveBeenCalledWith("2025-09-10", "yyyy-MM-dd", expect.any(Date));
-
-    expect(dateStringToDateObject(shift, "available_to").value).toBeInstanceOf(Date);
-    expect(parse).toHaveBeenCalledWith("2025-09-20", "yyyy-MM-dd", expect.any(Date));
+  it("is undefined without a date", () => {
+    expect(dateStringToDateObject(makeShift(), "available_from").value).toBeUndefined();
+    expect(dateStringToDateObject(makeShift(), "available_to").value).toBeUndefined();
   });
 
-  it("parses as 'undefined' if the shift date is falsy", () => {
-    const shift = ref<App.Data.ShiftAdminData>({
-      day_friday: false,
-      day_monday: false,
-      day_saturday: false,
-      day_sunday: false,
-      day_thursday: false,
-      day_tuesday: false,
-      day_wednesday: false,
-      end_time: "",
-      is_enabled: false,
-      location_id: 0,
-      start_time: "",
-    });
+  it("saves the picked day as a plain date, on the key it was made for", () => {
+    const shift = makeShift({ available_to: "2025-09-20" });
 
-    expect(dateStringToDateObject(shift, "available_from").value).toBeUndefined();
-    expect(dateStringToDateObject(shift, "available_to").value).toBeUndefined();
+    dateStringToDateObject(shift, "available_from").value = toPickerDate(Temporal.PlainDate.from("2025-09-10"));
+
+    expect(shift.value).toEqual({ available_from: "2025-09-10", available_to: "2025-09-20" });
   });
 
-  it("formats Date object to string when setting value", () => {
-    const shift = ref<App.Data.ShiftAdminData>({
-      day_friday: false,
-      day_monday: false,
-      day_saturday: false,
-      day_sunday: false,
-      day_thursday: false,
-      day_tuesday: false,
-      day_wednesday: false,
-      end_time: "",
-      is_enabled: false,
-      location_id: 0,
-      start_time: "",
-    });
-    const result = dateStringToDateObject(shift, "available_from");
-    expect(shift.value).not.toHaveProperty("available_from");
-    result.value = new Date("2025-09-10");
+  it("removes the key when the date is cleared", () => {
+    const shift = makeShift({ available_to: "2025-09-20" });
 
-    expect(format).toHaveBeenCalledWith(new Date("2025-09-10"), "yyyy-MM-dd");
-    expect(shift.value).toHaveProperty("available_from");
-  });
+    dateStringToDateObject(shift, "available_to").value = undefined;
 
-  it("sets shift to undefined when value is undefined", () => {
-    const shift = ref<App.Data.ShiftAdminData>({
-      day_friday: false,
-      day_monday: false,
-      day_saturday: false,
-      day_sunday: false,
-      day_thursday: false,
-      day_tuesday: false,
-      day_wednesday: false,
-      end_time: "",
-      is_enabled: false,
-      location_id: 0,
-      start_time: "",
-    });
-    const result = dateStringToDateObject(shift, "available_to");
-    result.value = undefined;
-
-    expect(shift.value.available_to).toBeUndefined();
-    expect(format).not.toHaveBeenCalled();
+    expect(shift.value).not.toHaveProperty("available_to");
   });
 });

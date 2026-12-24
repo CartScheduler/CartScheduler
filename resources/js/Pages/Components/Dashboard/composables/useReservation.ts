@@ -1,12 +1,12 @@
 import axios, { isAxiosError } from "axios";
-import { format } from "date-fns";
 import { ref } from "vue";
 import useToast from "@/Composables/useToast";
 import { requestFailureMessage } from "@/Utils/requestFailure";
+import type { Temporal } from "temporal-polyfill";
 import type { WatchHandle, Ref  } from "vue";
 
 interface UseReservationOptions {
-  date: Ref<Date>;
+  date: Ref<Temporal.PlainDate>;
   isLoading: Ref<boolean>;
   getShifts: (showLoader?: boolean) => Promise<void>;
   /** Paused while a reservation is in flight so the refetch doesn't fight the optimistic state. */
@@ -35,7 +35,7 @@ export default function useReservation({ date, isLoading, getShifts, reservation
         location: locationId,
         shift: shiftId,
         do_reserve: toggleOn,
-        date: format(date.value, "yyyy-MM-dd"),
+        date: date.value.toString(),
       });
       if (toggleOn) {
         toast.success(response.data);

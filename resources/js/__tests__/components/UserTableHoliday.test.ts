@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/vue";
+import { Temporal } from "temporal-polyfill";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ref } from "vue";
 import UserTable from "@/Pages/Admin/Dashboard/UserTable.vue";
@@ -44,7 +45,7 @@ const renderTable = async () => {
     props: {
       shift: { id: 5 } as never,
       location: { id: 7, name: "Town Square" } as never,
-      date: new Date(2023, 0, 10, 12),
+      date: Temporal.PlainDate.from("2023-01-10"),
       isVisible: true,
       mainFilters: {
         doShowFilteredVolunteers: false,

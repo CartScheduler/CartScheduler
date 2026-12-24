@@ -1,8 +1,9 @@
 import { render } from "@testing-library/vue";
-import { eachDayOfInterval, format, parseISO } from "date-fns";
+import { Temporal } from "temporal-polyfill";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ComponentSpinner from "@/Components/ComponentSpinner.vue";
 import DatePicker from "@/Pages/Components/Dashboard/DatePicker.vue";
+import { fromPickerDate } from "@/Utils/pickerDate";
 import type { DateMark } from "@/types/types";
 
 /** Mutable so a test can put the user under roster restrictions. */
@@ -18,7 +19,7 @@ const stubs = {
     props: ["disabledDates"],
     template: "<div data-testid='calendar' :data-disabled='disabledDates ? disabledIn(disabledDates) : \"none\"' />",
     methods: {
-      disabledIn: (dates: Date[]) => dates.map((date) => format(date, "yyyy-MM-dd")).join(" "),
+      disabledIn: (dates: Date[]) => dates.map((date) => fromPickerDate(date).toString()).join(" "),
     },
   },
 };
@@ -32,7 +33,7 @@ beforeEach(() => {
  * subject here, and a stub would answer that question for us.
  */
 const renderPicker = (props: Record<string, unknown> = {}) => render(DatePicker, {
-  props: { date: new Date("2025-09-15T12:00:00"), ...props },
+  props: { date: Temporal.PlainDate.from("2025-09-15"), ...props },
   global: { stubs, components: { ComponentSpinner } },
 });
 
@@ -81,15 +82,18 @@ describe("DatePicker", () => {
 
   describe("a restricted user", () => {
     const markOn = (iso: string): DateMark => ({
-      date: new Date(`${iso}T12:00:00`),
+      date: Temporal.PlainDate.from(iso),
       locations: [],
     } as unknown as DateMark);
 
     const disabledDaysIn = (utils: ReturnType<typeof renderPicker>) =>
       utils.getByTestId("calendar").getAttribute("data-disabled")?.split(" ");
 
-    const daysBetween = (start: string, end: string) =>
-      eachDayOfInterval({ start: parseISO(start), end: parseISO(end) }).map((date) => format(date, "yyyy-MM-dd"));
+    const wholeMonth = (month: string) => {
+      const firstDay = Temporal.PlainYearMonth.from(month).toPlainDate({ day: 1 });
+
+      return Array.from({ length: firstDay.daysInMonth }, (_, index) => firstDay.add({ days: index }).toString());
+    };
 
     beforeEach(() => {
       pageProps.isUnrestricted = false;
@@ -97,11 +101,11 @@ describe("DatePicker", () => {
 
     it("can pick the days they are rostered on", () => {
       const utils = renderPicker({
-        date: new Date("2025-09-15T12:00:00"),
+        date: Temporal.PlainDate.from("2025-09-15"),
         shiftMarkers: [markOn("2025-09-05"), markOn("2025-09-20")],
       });
 
-      const september = daysBetween("2025-09-01", "2025-09-30");
+      const september = wholeMonth("2025-09");
       const disabled = disabledDaysIn(utils);
       expect(september.filter((day) => !disabled?.includes(day))).toEqual(["2025-09-05", "2025-09-20"]);
     });
@@ -109,14 +113,14 @@ describe("DatePicker", () => {
     it("cannot pick the same day number in a month they are not rostered on", () => {
       const utils = renderPicker({
         // Showing October, with the only marker back in September.
-        date: new Date("2025-10-15T12:00:00"),
+        date: Temporal.PlainDate.from("2025-10-15"),
         shiftMarkers: [markOn("2025-09-05")],
       });
 
       // Comparing day-of-month alone left 5 October open off the back of a
       // shift on 5 September, so a restricted user could book a date they had
       // no claim to. Every one of October's 31 days should be disabled.
-      expect(disabledDaysIn(utils)).toEqual(expect.arrayContaining(daysBetween("2025-10-01", "2025-10-31")));
+      expect(disabledDaysIn(utils)).toEqual(expect.arrayContaining(wholeMonth("2025-10")));
     });
 
     it("leaves every date alone for an unrestricted user", () => {

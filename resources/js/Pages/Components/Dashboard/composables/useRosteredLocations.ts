@@ -1,8 +1,8 @@
 import { computedWithControl } from "@vueuse/core";
-import { isSameDay } from "date-fns";
-import { reactive, ref, watch } from "vue";
+import { reactive, ref, shallowRef, watch } from "vue";
 import getFirstShiftForDate from "@/Pages/Components/Dashboard/lib/getFirstShiftForDate";
 import getShiftItem from "@/Pages/Components/Dashboard/lib/getShiftItem";
+import type { Temporal } from "temporal-polyfill";
 import type { Ref, ShallowRef } from "vue";
 import type { Location } from "@/Composables/useLocationFilter";
 import type { ShiftItem as SelectedShift } from "@/Pages/Components/Dashboard/lib/getShiftItem";
@@ -10,7 +10,7 @@ import type { DateMark } from "@/types/types";
 
 interface UseRosteredLocationsOptions {
   locations: Ref<App.Data.LocationData[]>;
-  date: Ref<Date>;
+  date: Ref<Temporal.PlainDate>;
   serverDates: ShallowRef<App.Data.AvailableShiftsData["shifts"] | undefined>;
   shiftMarkers: Ref<DateMark[]>;
   shiftView: Ref<"list" | "calendar">;
@@ -31,7 +31,7 @@ export default function useRosteredLocations({
   const userShiftLocations = reactive<Set<Location["id"]>>(new Set());
   const firstReservationForUser = ref<number | undefined>();
   const expandedAccordionPanelIndex = ref<number | undefined>();
-  const selectedShift = ref<SelectedShift | undefined>(); // Can be controlled by the ShiftList component
+  const selectedShift = shallowRef<SelectedShift | undefined>(); // Can be controlled by the ShiftList component
 
   const locationsForSelectedDate = computedWithControl(
     // Only execute when shiftMarkers changes; otherwise 'date' will also execute this, causing a race conditional problem
@@ -41,7 +41,7 @@ export default function useRosteredLocations({
         locations: marker.locations,
         date: marker.date,
       }),
-    ).filter((item) => isSameDay(item.date, date.value)),
+    ).filter((item) => item.date.equals(date.value)),
   );
 
   const hasShift = (location: App.Data.LocationData) => locationsForSelectedDate.value?.findIndex(

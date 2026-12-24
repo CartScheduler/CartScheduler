@@ -1,8 +1,8 @@
 import { useEventListener } from "@vueuse/core";
 import axios from "axios";
-import { endOfDay, formatISO, isSameDay, parse, parseISO, setHours } from "date-fns";
-import { utcToZonedTime } from "date-fns-tz";
+import { Temporal } from "temporal-polyfill";
 import { computed, ref, shallowRef, triggerRef, watch } from "vue";
+import { sundayFirstIndex } from "@/Utils/dates";
 import type { Ref } from "vue";
 
 export type Location = App.Data.AvailableShiftsData["locations"][number] & {
@@ -17,8 +17,8 @@ export type Shift = Omit<App.Data.ShiftData, "volunteers"> & {
 };
 
 export interface EmptyShift {
-  startTime: Date;
-  endTime: Date;
+  startTime: Temporal.PlainTime;
+  endTime: Temporal.PlainTime;
   location: string;
   locationId: number;
   shiftId: number;
@@ -35,16 +35,17 @@ const REFRESH_AFTER_MS = 60_000;
  * @param initialDate The day to open on instead of today. Set here, before the picker mounts, so the calendar
  *   starts on that month: PrimeVue keeps showing the old month when its value changes from outside after mounting.
  */
-export default function(timezone: Ref<string>, canAdmin = false, initialDate?: Date) {
+export default function(timezone: Ref<string>, canAdmin = false, initialDate?: Temporal.PlainDate) {
 
-  const date = ref(initialDate ?? setHours(utcToZonedTime(new Date(), timezone.value), 12));
+  const today = Temporal.Now.plainDateISO(timezone.value);
+  const date = shallowRef(initialDate ?? today);
   /** The date the current serverLocations/serverDates were fetched for. */
-  const loadedDate = ref<Date>(date.value);
+  const loadedDate = shallowRef(date.value);
 
   const serverLocations = shallowRef<Location[]>([]);
   const serverDates = shallowRef<App.Data.AvailableShiftsData["shifts"]>();
   const freeShifts = shallowRef<App.Data.AvailableShiftsData["freeShifts"]>();
-  const maxReservationDate = ref<Date | undefined>(endOfDay(utcToZonedTime(new Date(), timezone.value)));
+  const maxReservationDate = shallowRef<Temporal.PlainDate | undefined>(today);
   const isLoading = ref(false);
   /**
    * True once the first request has finished, whatever it returned. An empty list of locations does not mean
@@ -52,7 +53,7 @@ export default function(timezone: Ref<string>, canAdmin = false, initialDate?: D
    * without shifts. It is true after a failed request too, so the user can still pick a date and try again.
    */
   const hasLoaded = ref(false);
-  const formattedDate = computed(() => date.value ? formatISO(date.value, { representation: "date" }) : "");
+  const formattedDate = computed(() => date.value.toString());
 
   let latestRequest = 0;
   let latestCalendarRequest = 0;
@@ -88,7 +89,7 @@ export default function(timezone: Ref<string>, canAdmin = false, initialDate?: D
         dayOnly ? { params: { day_only: 1 } } : undefined,
       );
       const maxDate = data.maxDateReservation
-        ? endOfDay(parseISO(data.maxDateReservation))
+        ? Temporal.PlainDate.from(data.maxDateReservation)
         : undefined;
 
       // A slow response can arrive after the person has moved to another date. Its locations are then for the wrong
@@ -102,14 +103,14 @@ export default function(timezone: Ref<string>, canAdmin = false, initialDate?: D
           serverDates.value = (data as App.Data.AvailableShiftsData).shifts;
           freeShifts.value = data.freeShifts;
           maxReservationDate.value = maxDate;
-          calendarLoadedAt = Date.now();
+          calendarLoadedAt = Temporal.Now.instant().epochMilliseconds;
         }
       } else if (request === latestRequest) {
         freeShifts.value = { ...freeShifts.value, ...data.freeShifts };
         // The volunteer's shifts have not changed, but whatever is worked out from them also depends on the day.
         triggerRef(serverDates);
         // More dates have been released since the calendar was loaded.
-        needsCalendar = maxDate?.getTime() !== maxReservationDate.value?.getTime();
+        needsCalendar = maxDate?.toString() !== maxReservationDate.value?.toString();
       }
     } catch (e) {
       if (request === latestCalendarRequest) {
@@ -135,7 +136,7 @@ export default function(timezone: Ref<string>, canAdmin = false, initialDate?: D
    * Watch the date change and request shifts for the new dates
    */
   watch(date, (newDate, previousDate) => {
-    if (!newDate || isSameDay(newDate, previousDate)) {
+    if (newDate.equals(previousDate)) {
       return;
     }
 
@@ -147,7 +148,7 @@ export default function(timezone: Ref<string>, canAdmin = false, initialDate?: D
    * Other people book while the page is open, so refresh when someone comes back to it.
    */
   useEventListener(document, "visibilitychange", () => {
-    if (document.visibilityState !== "visible" || !calendarLoadedAt || Date.now() - calendarLoadedAt < REFRESH_AFTER_MS) {
+    if (document.visibilityState !== "visible" || !calendarLoadedAt || Temporal.Now.instant().epochMilliseconds - calendarLoadedAt < REFRESH_AFTER_MS) {
       return;
     }
 
@@ -155,7 +156,7 @@ export default function(timezone: Ref<string>, canAdmin = false, initialDate?: D
     getShifts(false).catch(() => {});
   });
 
-  const emptyShiftsForTime = ref<EmptyShift[]>([]);
+  const emptyShiftsForTime = shallowRef<EmptyShift[]>([]);
 
   const setReservations = (maxVolunteers: number, shift: Shift, location: App.Data.LocationData) => {
     shift.freeShifts = 0;
@@ -178,9 +179,8 @@ export default function(timezone: Ref<string>, canAdmin = false, initialDate?: D
       shift.volunteers = [...volunteers, ...nullArray];
 
       emptyShiftsForTime.value.push({
-        // no need to timezone here, because we are only extracting the time
-        startTime: parse(shift.start_time, "HH:mm:ss", date.value),
-        endTime: parse(shift.end_time, "HH:mm:ss", date.value),
+        startTime: Temporal.PlainTime.from(shift.start_time),
+        endTime: Temporal.PlainTime.from(shift.end_time),
         location: location.name,
         locationId: location.id,
         shiftId: shift.id,
@@ -193,8 +193,7 @@ export default function(timezone: Ref<string>, canAdmin = false, initialDate?: D
   };
 
   const addShift = (shifts: Shift[], shift: Shift) => {
-    // All three are plain Y-m-d dates, which sort correctly as text. Reading them as moments moves them to another
-    // day when the device and the site are in different time zones.
+    // All three are plain Y-m-d dates, which sort correctly as text.
     if (shift.available_from && formattedDate.value < shift.available_from) {
       return false;
     }
@@ -261,7 +260,7 @@ export default function(timezone: Ref<string>, canAdmin = false, initialDate?: D
         setReservations(location.max_volunteers, shift, location);
 
         freeShifts += shift.freeShifts;
-        const dayOfWeek = date.value.getDay();
+        const dayOfWeek = sundayFirstIndex(date.value);
         const mappedDay = shift.js_days[dayOfWeek];
         if (mappedDay) {
           addLocation(mappedLocations, location, shift);

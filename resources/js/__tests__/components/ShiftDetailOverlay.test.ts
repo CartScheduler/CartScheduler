@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/vue";
+import { Temporal } from "temporal-polyfill";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import Dialog from "@/Components/Dialog.vue";
 import ShiftDetailOverlay from "@/Pages/Components/Dashboard/ShiftDetailOverlay.vue";
@@ -14,7 +15,7 @@ vi.mock("@inertiajs/vue3", () => ({
 }));
 
 const shift: ShiftItem = {
-  date: new Date("2025-09-15T09:00:00"),
+  date: Temporal.PlainDate.from("2025-09-15"),
   formattedDate: "2025-09-15",
   startTime: "09:00 AM",
   endTime: "11:00 AM",

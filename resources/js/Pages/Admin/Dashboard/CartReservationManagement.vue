@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { router, usePage } from "@inertiajs/vue3";
 import axios, { isAxiosError } from "axios";
-import { format, parse, setHours } from "date-fns";
 import { useConfirm } from "primevue";
 import { computed, onMounted, reactive, ref } from "vue";
 import useLocationFilter from "@/Composables/useLocationFilter";
@@ -9,7 +8,9 @@ import useToast from "@/Composables/useToast";
 import MoveUserField from "@/Pages/Admin/Dashboard/MoveUserField.vue";
 import UserActionsModal from "@/Pages/Admin/Dashboard/UserActionsModal.vue";
 import DatePicker from "@/Pages/Components/Dashboard/DatePicker.vue";
+import { formatDayMonth, formatTime, parsePlainDate, shortWeekdayName } from "@/Utils/dates";
 import { requestFailureMessage } from "@/Utils/requestFailure";
+import type { Temporal } from "temporal-polyfill";
 import type { Ref } from "vue";
 import type { Location, Shift } from "@/Composables/useLocationFilter";
 import type { Selection } from "@/Pages/Admin/Dashboard/MoveUserField.vue";
@@ -24,14 +25,6 @@ const confirm = useConfirm();
 
 const timezone = computed<string>(() => usePage().props.shiftAvailability.timezone);
 
-const parseOpenOnDate = (value: string | null): Date | undefined => {
-  if (!value) {
-    return undefined;
-  }
-  const parsedDate = parse(value, "yyyy-MM-dd", new Date());
-  return Number.isNaN(parsedDate.getTime()) ? undefined : setHours(parsedDate, 12);
-};
-
 const {
   date,
   emptyShiftsForTime,
@@ -41,7 +34,7 @@ const {
   freeShifts,
   serverDates,
   getShifts,
-} = useLocationFilter(timezone as Ref<string>, true, parseOpenOnDate(openOnDate));
+} = useLocationFilter(timezone as Ref<string>, true, parsePlainDate(openOnDate));
 
 /**
  * Assigning, moving or removing a volunteer can open or close an Assignment issue. Those changes go through axios,
@@ -87,7 +80,7 @@ const promptMoveVolunteer = ({ target, selection }: { target: HTMLElement; selec
   confirmMove(target);
 };
 
-const promptRemoveVolunteer = (volunteer: App.Data.UserData, shift:Shift, location:Location, date:Date) => {
+const promptRemoveVolunteer = (volunteer: App.Data.UserData, shift:Shift, location:Location, date: Temporal.PlainDate) => {
   selectedRemoveUser.value = { volunteer, shift, location, date };
   confirmRemove();
 };
@@ -150,7 +143,7 @@ const moveVolunteer = async () => {
       location_id: locationId,
       shift_id: shiftId,
       old_shift_id: oldShiftId,
-      date: format(date.value, "yyyy-MM-dd"),
+      date: date.value.toString(),
     });
 
     toast.success("Volunteer has been relocated!", "Success");
@@ -186,7 +179,7 @@ const assignVolunteer = (payload: AssignVolunteerPayload) => {
   confirm.require({
     header: "Volunteer is on holiday",
     group: "manage-volunteer",
-    message: `${payload.volunteerName} is on holiday on ${format(date.value, "EEE d MMM")}. Assign them anyway?`,
+    message: `${payload.volunteerName} is on holiday on ${shortWeekdayName(date.value)} ${formatDayMonth(date.value)}. Assign them anyway?`,
     icon: "iconify mdi--warning-outline",
     rejectProps: {
       label: "Cancel",
@@ -211,7 +204,7 @@ const doAssignVolunteer = async ({ volunteerId, volunteerName, location, shift }
       user: volunteerId,
       location: location.id,
       shift: shift.id,
-      date: format(date.value, "yyyy-MM-dd"),
+      date: date.value.toString(),
     });
 
     toast.success(`${volunteerName} was assigned to ${location.name} at ${shift.start_time}`);
@@ -234,7 +227,7 @@ type SelectedRemoveUser = {
   volunteer: App.Data.UserData;
   shift: Shift;
   location: Location;
-  date: Date;
+  date: Temporal.PlainDate;
 };
 
 const removeVolunteer = async () => {
@@ -256,7 +249,7 @@ const removeVolunteer = async () => {
         user: selected.volunteer.id,
         location: selected.location.id,
         shift: selected.shift.id,
-        date: format(selected.date, "yyyy-MM-dd"),
+        date: selected.date.toString(),
       },
     });
 
@@ -278,10 +271,6 @@ const removeVolunteer = async () => {
     isLoading.value = false;
   }
 };
-
-const today = new Date();
-
-const formatTime = (time: string) => format(parse(time, "HH:mm:ss", today), "h:mm a");
 
 const showUserAddModal = ref(false);
 

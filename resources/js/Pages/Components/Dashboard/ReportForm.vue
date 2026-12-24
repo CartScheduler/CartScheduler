@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import axios, { isAxiosError } from "axios";
-import { format, parse, parseISO } from "date-fns";
+import { Temporal } from "temporal-polyfill";
 import { computed, inject, nextTick, reactive, ref, useId, watch } from "vue";
 import SubmitButton from "@/Components/Form/Buttons/SubmitButton.vue";
 import useToast from "@/Composables/useToast";
 import JetInputError from "@/Jetstream/InputError.vue";
 import JetLabel from "@/Jetstream/Label.vue";
 import ReportTags from "@/Pages/Components/Dashboard/ReportTags.vue";
+import { formatDayOfMonth, formatTime, monthName, shortWeekdayName } from "@/Utils/dates";
 import { ReportTags as ReportTagsKey } from "@/Utils/provide-inject-keys";
 import type { AxiosError } from "axios";
 import type { ErrorBag, IsoDate, LaravelValidationResponse, TwentyFourHourTime } from "@/types/types";
@@ -102,9 +103,11 @@ const saveReport = async () => {
   }
 };
 
-/** The shift date arrives as an ISO string, not a `Date`. */
-const formatDate = (date: IsoDate) => {
-  return format(parseISO(date), "E, do MMMM yyyy");
+/** "Mon, 15th September 2025" */
+const formatDate = (value: IsoDate) => {
+  const date = Temporal.PlainDate.from(value);
+
+  return `${shortWeekdayName(date)}, ${formatDayOfMonth(date)} ${monthName(date)} ${date.year}`;
 };
 
 const maxCommentChars = 500;
@@ -125,7 +128,6 @@ watch(() => formData.comments, (value, oldValue) => {
 
 const disableFields = computed(() => !!formData.shift_was_cancelled);
 
-const formatTime = (time: TwentyFourHourTime) => format(parse(time, "HH:mm:ss", new Date()), "h:mm a");
 const uId = useId();
 </script>
 

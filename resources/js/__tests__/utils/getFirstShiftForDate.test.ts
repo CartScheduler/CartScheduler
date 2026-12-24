@@ -1,3 +1,4 @@
+import { Temporal } from "temporal-polyfill";
 import { afterEach, describe, expect, it } from "vitest";
 import getFirstShiftForDate from "@/Pages/Components/Dashboard/lib/getFirstShiftForDate";
 import type { AvailableShifts } from "@/Pages/Components/Dashboard/lib/getFirstShiftForDate";
@@ -25,7 +26,7 @@ describe("getFirstShiftForDate", () => {
       },
     };
 
-    const result = getFirstShiftForDate(serverDates, new Date("2025-09-15T12:00:00"));
+    const result = getFirstShiftForDate(serverDates, Temporal.PlainDate.from("2025-09-15"));
 
     expect(result).toBe(firstShift);
   });
@@ -35,11 +36,11 @@ describe("getFirstShiftForDate", () => {
       "2025-09-15": { 101: [makeShift()] },
     };
 
-    expect(getFirstShiftForDate(serverDates, new Date("2025-10-01T12:00:00"))).toBeUndefined();
+    expect(getFirstShiftForDate(serverDates, Temporal.PlainDate.from("2025-10-01"))).toBeUndefined();
   });
 
   it("returns undefined when serverDates is undefined", () => {
-    expect(getFirstShiftForDate(undefined, new Date("2025-09-15T12:00:00"))).toBeUndefined();
+    expect(getFirstShiftForDate(undefined, Temporal.PlainDate.from("2025-09-15"))).toBeUndefined();
   });
 
   it("returns undefined when the matching date has no shift groups", () => {
@@ -47,7 +48,7 @@ describe("getFirstShiftForDate", () => {
       "2025-09-15": {},
     };
 
-    expect(getFirstShiftForDate(serverDates, new Date("2025-09-15T12:00:00"))).toBeUndefined();
+    expect(getFirstShiftForDate(serverDates, Temporal.PlainDate.from("2025-09-15"))).toBeUndefined();
   });
 
   it("returns undefined when the first shift group is empty", () => {
@@ -55,19 +56,18 @@ describe("getFirstShiftForDate", () => {
       "2025-09-15": { 101: [] },
     };
 
-    expect(getFirstShiftForDate(serverDates, new Date("2025-09-15T12:00:00"))).toBeUndefined();
+    expect(getFirstShiftForDate(serverDates, Temporal.PlainDate.from("2025-09-15"))).toBeUndefined();
   });
 
   describe("west of UTC", () => {
-    // The suite pins TZ to Australia/Melbourne, which is +10 — far enough east
-    // that a UTC-midnight parse still lands on the right day and hides the bug
-    // entirely. Node re-reads process.env.TZ, so the offset can be moved for
-    // the length of these tests.
+    // Reading "2025-09-15" as a moment gives the day before here. Node re-reads
+    // process.env.TZ, so the device can be moved for the length of these tests.
+    const originalTimeZone = process.env.TZ ?? "UTC";
     const setTimezone = (tz: string) => {
       process.env.TZ = tz;
     };
 
-    afterEach(() => setTimezone("Australia/Melbourne"));
+    afterEach(() => setTimezone(originalTimeZone));
 
     it("matches the date key the user is actually looking at", () => {
       setTimezone("America/New_York");
@@ -75,9 +75,7 @@ describe("getFirstShiftForDate", () => {
       const shift = makeShift();
       const serverDates: AvailableShifts = { "2025-09-15": { 101: [shift] } };
 
-      // Midday on the 15th, local. `new Date("2025-09-15")` is 20:00 on the
-      // 14th here, so the old comparison missed its own date.
-      expect(getFirstShiftForDate(serverDates, new Date(2025, 8, 15, 12))).toBe(shift);
+      expect(getFirstShiftForDate(serverDates, Temporal.PlainDate.from("2025-09-15"))).toBe(shift);
     });
 
     it("does not match the day before", () => {
@@ -85,7 +83,7 @@ describe("getFirstShiftForDate", () => {
 
       const serverDates: AvailableShifts = { "2025-09-15": { 101: [makeShift()] } };
 
-      expect(getFirstShiftForDate(serverDates, new Date(2025, 8, 14, 12))).toBeUndefined();
+      expect(getFirstShiftForDate(serverDates, Temporal.PlainDate.from("2025-09-14"))).toBeUndefined();
     });
   });
 });

@@ -1,5 +1,5 @@
 import { render } from "@testing-library/vue";
-import { format } from "date-fns";
+import { Temporal } from "temporal-polyfill";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setDevice } from "@/__tests__/utils/deviceTimeZone";
 import DateRange from "@/Components/Form/DateRange.vue";
@@ -7,6 +7,7 @@ import DatePicker from "@/Pages/Components/Dashboard/DatePicker.vue";
 import LocationDetails from "@/Pages/Components/Dashboard/LocationDetails.vue";
 import ReportForm from "@/Pages/Components/Dashboard/ReportForm.vue";
 import ShiftList from "@/Pages/Components/Dashboard/ShiftList.vue";
+import { fromPickerDate } from "@/Utils/pickerDate";
 
 vi.mock("@inertiajs/vue3", () => ({
   usePage: () => ({ props: { isUnrestricted: true, shiftAvailability: { timezone: "Australia/Perth" } } }),
@@ -17,7 +18,7 @@ vi.mock("@/Composables/useToast", () => ({ default: () => ({ success: vi.fn(), e
 const PDatePicker = {
   props: ["inputId", "minDate", "maxDate"],
   template: "<i class='picker' :data-min='day(minDate)' :data-max='day(maxDate)' />",
-  methods: { day: (date?: Date) => date ? format(date, "yyyy-MM-dd") : "none" },
+  methods: { day: (date?: Date) => date ? fromPickerDate(date).toString() : "none" },
 };
 const passThrough = { template: "<div><slot /></div>" };
 const global = {
@@ -41,7 +42,7 @@ describe.each(cases)("with a Perth site and a device in $device", ({ device, now
   beforeEach(() => setDevice(device, now));
 
   it("lets people book from the site's today", () => {
-    const { container } = render(DatePicker, { props: { date: new Date(`${today}T12:00:00`) }, global });
+    const { container } = render(DatePicker, { props: { date: Temporal.PlainDate.from(today) }, global });
 
     expect(firstDays(container)).toEqual([today]);
   });
@@ -68,7 +69,7 @@ describe.each(cases)("with a Perth site and a device in $device", ({ device, now
         location: { id: 1, name: "Town Square", description: "", max_volunteers: 1, freeShifts: 0, filterShifts: [{
           id: 1, start_time: "09:00:00", end_time: "12:00:00", volunteers: [], freeShifts: 0,
         }] } as never,
-        date: new Date(`${today}T12:00:00`),
+        date: Temporal.PlainDate.from(today),
         isRestricted: false,
         user: { id: 1 } as never,
       },

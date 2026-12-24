@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { debouncedWatch } from "@vueuse/core";
-import { ref } from "vue";
+import { shallowRef } from "vue";
 import DatePicker from "@/Pages/Components/Dashboard/DatePicker.vue";
 import LocationDetails from "@/Pages/Components/Dashboard/LocationDetails.vue";
 import LocationTitle from "@/Pages/Components/Dashboard/LocationTitle.vue";
+import type { Temporal } from "temporal-polyfill";
 import type { Location } from "@/Composables/useLocationFilter";
 import type { AuthUser } from "@/types/laravel-request-helpers";
 import type { DateMark } from "@/types/types";
@@ -17,7 +18,7 @@ const { locations, showSwitchButton = true } = defineProps<{
   isReady: boolean;
   /** True once the loaded shifts are those of the selected date. */
   isShiftDataResolved: boolean;
-  maxReservationDate: Date | undefined;
+  maxReservationDate: Temporal.PlainDate | undefined;
   freeShifts: App.Data.AvailableShiftsData["freeShifts"] | undefined;
   markerDates: App.Data.AvailableShiftsData["shifts"] | undefined;
   isRestricted: boolean;
@@ -34,10 +35,10 @@ const emit = defineEmits<{
   toggleReservation: [locationId: number, shiftId: number, toggleOn: boolean];
 }>();
 
-const date = defineModel<Date>("date", { required: true });
+const date = defineModel<Temporal.PlainDate>("date", { required: true });
 const expandedPanel = defineModel<number | undefined>("expandedPanel");
 
-const shiftDate = ref(date.value);
+const shiftDate = shallowRef(date.value);
 
 debouncedWatch(() => locations, () => {
   shiftDate.value = date.value;

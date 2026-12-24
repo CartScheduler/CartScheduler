@@ -60,8 +60,15 @@
       .p-datepicker-day {
         @apply absolute inset-0 w-full h-full flex items-center justify-center;
 
-        .p-datepicker-today & {
-          @apply bg-transparent outline outline-1 outline-blue-500/70 outline-offset-1;
+        /* The device's today, which is not marked: see isSiteToday() in primevue-options.ts. */
+        .p-datepicker-today &:not(.p-datepicker-day-selected) {
+          @apply bg-transparent;
+
+          color: var(--p-datepicker-date-color);
+        }
+
+        &.site-today {
+          @apply outline outline-1 outline-blue-500/70 outline-offset-1;
         }
 
         .formatted-date {

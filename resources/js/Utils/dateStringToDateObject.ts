@@ -1,16 +1,17 @@
-import { format, parse } from "date-fns";
 import { computed } from "vue";
+import { parsePlainDate } from "@/Utils/dates";
+import { fromPickerDate, toPickerDate } from "@/Utils/pickerDate";
 import type { WritableComputedRef, Ref } from "vue";
 
 type DateKey = keyof Pick<App.Data.ShiftAdminData, "available_from" | "available_to">;
 
+/** A shift's date as a PrimeVue date picker needs it. */
 export default function(shift: Ref<App.Data.ShiftAdminData>, dateKey: DateKey): WritableComputedRef<Date | undefined> {
   return computed<Date | undefined>({
     get: () => {
-      if (!shift.value[dateKey]) {
-        return undefined;
-      }
-      return parse(shift.value[dateKey], "yyyy-MM-dd", new Date());
+      const date = parsePlainDate(shift.value[dateKey]);
+
+      return date && toPickerDate(date);
     },
     set: (value: Date | undefined) => {
       if (!value) {
@@ -19,7 +20,7 @@ export default function(shift: Ref<App.Data.ShiftAdminData>, dateKey: DateKey): 
         delete shift.value[dateKey];
         return;
       }
-      shift.value[dateKey] = format(value, "yyyy-MM-dd");
+      shift.value[dateKey] = fromPickerDate(value).toString();
     },
   });
 }

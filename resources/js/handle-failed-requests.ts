@@ -1,5 +1,6 @@
 import { router } from "@inertiajs/vue3";
 import axios, { isAxiosError } from "axios";
+import { Temporal } from "temporal-polyfill";
 import { requestFailureMessage, responseFailureMessage } from "@/Utils/requestFailure";
 import type useToast from "@/Composables/useToast";
 
@@ -29,9 +30,9 @@ export const handleFailedRequests = (
   let lastShownAt = 0;
 
   const show = (message: string) => {
-    if (message === lastMessage && Date.now() - lastShownAt < REPEAT_WINDOW_MS) return;
+    if (message === lastMessage && Temporal.Now.instant().epochMilliseconds - lastShownAt < REPEAT_WINDOW_MS) return;
     lastMessage = message;
-    lastShownAt = Date.now();
+    lastShownAt = Temporal.Now.instant().epochMilliseconds;
     toast.error(message, "Sorry!", { life: 8000 });
   };
 

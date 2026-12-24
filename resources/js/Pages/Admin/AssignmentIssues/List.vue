@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { format, parse, parseISO } from "date-fns";
+import { Temporal } from "temporal-polyfill";
 import { computed, ref } from "vue";
 import WarningBadge from "@/Components/WarningBadge.vue";
+import { formatDayMonth, formatTime, shortWeekdayName } from "@/Utils/dates";
 
 type Issue = App.Data.AssignmentIssueData;
 type SortColumn = "shift" | "location" | "volunteer" | "reason" | "provenance";
@@ -11,9 +12,13 @@ const { issues } = defineProps<{
   issues: Issue[];
 }>();
 
-const formatDate = (date: string) => format(parseISO(date), "EEE d MMM yyyy");
-const formatShortDate = (date: string) => format(parseISO(date), "d MMM");
-const formatTime = (time: string) => format(parse(time, "HH:mm:ss", new Date()), "h:mm a");
+/** "Mon 15 Sep 2025" */
+const formatDate = (value: string) => {
+  const date = Temporal.PlainDate.from(value);
+
+  return `${shortWeekdayName(date)} ${formatDayMonth(date)} ${date.year}`;
+};
+const formatShortDate = (value: string) => formatDayMonth(Temporal.PlainDate.from(value));
 
 const holidayRange = (issue: Issue) => {
   if (!issue.holiday_start || !issue.holiday_end) {
