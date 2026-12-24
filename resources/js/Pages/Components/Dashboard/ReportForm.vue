@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import axios, { isAxiosError } from "axios";
-import { format, parse } from "date-fns";
+import { format, parse, parseISO } from "date-fns";
 import { computed, inject, nextTick, reactive, ref, useId, watch } from "vue";
 import SubmitButton from "@/Components/Form/Buttons/SubmitButton.vue";
 import useToast from "@/Composables/useToast";
@@ -104,7 +104,7 @@ const saveReport = async () => {
 
 /** The shift date arrives as an ISO string, not a `Date`. */
 const formatDate = (date: IsoDate) => {
-  return format(new Date(date), "E, do MMMM yyyy");
+  return format(parseISO(date), "E, do MMMM yyyy");
 };
 
 const maxCommentChars = 500;

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { format, parse } from "date-fns";
 import { computed, onMounted, useTemplateRef } from "vue";
+import useSiteToday from "@/Composables/useSiteToday";
 import relativeDateToNow from "@/Utils/relativeDateToNow";
 import sanitiseRichText from "@/Utils/sanitiseRichText";
 import type { Location } from "@/Composables/useLocationFilter";
@@ -33,8 +34,8 @@ const gridCols: Record<Location["max_volunteers"], string> = {
   5: "grid-cols-sm-reservation-5 sm:grid-cols-reservation-5",
 };
 
-const today = new Date();
-const formatTime = (time: string) => format(parse(time, "HH:mm:ss", today), "h:mm a");
+const siteToday = useSiteToday();
+const formatTime = (time: string) => format(parse(time, "HH:mm:ss", siteToday()), "h:mm a");
 
 const shiftWrapper = useTemplateRef("shiftWrapper");
 
@@ -71,7 +72,7 @@ onMounted(() => {
           <div class="self-center pt-4 pl-3 sm:pr-4 dark:text-gray-100 flex flex-col
              group-has-[.is-reserved]:text-rostered-marker dark:group-has-[.is-reserved]:text-rostered-marker-light">
             <span class="font-bold">{{ formatTime(shift.start_time) }} - {{ formatTime(shift.end_time) }}</span>
-            <span class="text-xs">{{ relativeDateToNow(date, new Date()) }}</span>
+            <span class="text-xs">{{ relativeDateToNow(date, siteToday()) }}</span>
           </div>
           <div v-for="(volunteer, index) in shift.volunteers"
                :key="index"

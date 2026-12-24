@@ -4,6 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent } from "vue";
 import DateRange from "@/Components/Form/DateRange.vue";
 
+vi.mock("@inertiajs/vue3", () => ({
+  usePage: () => ({ props: { shiftAvailability: { timezone: "Australia/Melbourne" } } }),
+}));
+
 const today = new Date("2026-03-15T12:00:00");
 
 const toDateKey = (date?: Date) => (date ? formatISO(date, { representation: "date" }) : "none");

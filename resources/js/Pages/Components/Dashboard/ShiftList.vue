@@ -2,6 +2,7 @@
 import { breakpointsTailwind, useBreakpoints } from "@vueuse/core";
 import { format, parseISO } from "date-fns";
 import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
+import useSiteToday from "@/Composables/useSiteToday";
 import getShiftItem from "@/Pages/Components/Dashboard/lib/getShiftItem";
 import ShiftDetailOverlay from "@/Pages/Components/Dashboard/ShiftDetailOverlay.vue";
 import alignToScrollContainers from "@/Utils/alignToScrollContainers";
@@ -23,6 +24,7 @@ defineEmits<{
   toggleReservation: [locationId: number, shiftId: number, toggleOn: boolean];
 }>();
 
+const siteToday = useSiteToday();
 const root = useTemplateRef<HTMLElement>("root");
 const isDetailOpen = ref(false);
 
@@ -37,7 +39,7 @@ const shifts = computed<Map<string, Array<ShiftItem>>>(() => {
   const map = new Map();
   if (!markerDates) return map;
 
-  const now = new Date();
+  const today = siteToday();
   const mappedShifts = Object.keys(markerDates)
     .map((date) => ({
       // keys are plain calendar dates (Y-m-d) in the app timezone; parse as a local date
@@ -54,7 +56,7 @@ const shifts = computed<Map<string, Array<ShiftItem>>>(() => {
 
     map.set(
       [
-        relativeDateToNow(shiftDate, now),
+        relativeDateToNow(shiftDate, today),
         format(shiftDate, "do"),
         format(shiftDate, "MMM"),
       ],
@@ -220,7 +222,7 @@ const doesDateHaveShifts = (shift: ShiftItem | undefined) => shift?.formattedDat
                         :shift="selectedShift"
                         :location="selectedLocation"
                         :is-restricted="isRestricted"
-                        :date="selectedShift?.date || new Date()"
+                        :date="selectedShift?.date || siteToday()"
                         @close="closeShiftDetail"
                         @toggle-reservation="(locationId, shiftId, toggleOn) => $emit('toggleReservation', locationId, shiftId, toggleOn)" />
   </div>

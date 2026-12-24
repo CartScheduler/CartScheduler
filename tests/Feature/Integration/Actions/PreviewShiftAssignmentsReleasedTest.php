@@ -41,10 +41,7 @@ test('previews the next send time and the Release Period it covers', function ()
 test('labels the next send and the Release Period short enough to fit on one line', function () {
     $preview = app(PreviewShiftAssignmentsReleased::class)->execute();
 
-    expect($preview->sends_at_label)->toBe([
-        'UTC' => 'Mon 6 Feb 2023, 12:30 PM UTC',
-        'Australia/Melbourne' => 'Mon 6 Feb 2023, 12:30 PM AEDT',
-    ][date_default_timezone_get()])
+    expect($preview->sends_at_label)->toBe('Mon 6 Feb 2023, 12:30 PM '.now()->format('T'))
         ->and($preview->period_label)->toBe('Mon 13 Feb 2023 – Sun 19 Feb 2023');
 });
 

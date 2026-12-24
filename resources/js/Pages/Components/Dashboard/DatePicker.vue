@@ -10,13 +10,13 @@ import {
   isSameDay,
   parseISO,
   set,
-  setHours,
   startOfDay,
   startOfMonth,
   subDays,
   subMonths,
 } from "date-fns";
 import { computed, nextTick, useTemplateRef } from "vue";
+import useSiteToday from "@/Composables/useSiteToday";
 import type { DatePickerDateSlotOptions, DatePickerMonthChangeEvent } from "primevue";
 import type { DateMark } from "@/types/types";
 
@@ -64,7 +64,7 @@ const page = usePage();
 
 const isRestricted = computed(() => !page.props.isUnrestricted);
 
-const today = setHours(new Date(), 12);
+const today = useSiteToday()();
 const notBefore = canViewHistorical
   ? startOfDay(startOfMonth(subMonths(today, 6)))
   : startOfDay(today);

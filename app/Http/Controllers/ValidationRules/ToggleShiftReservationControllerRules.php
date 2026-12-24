@@ -15,6 +15,7 @@ use Closure;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use RuntimeException;
 
@@ -29,6 +30,8 @@ readonly class ToggleShiftReservationControllerRules
     // TODO Can this be migrated to a FormRequest class?
     public function execute(User $user, array $data, bool $isAdmin = false): array
     {
+        // The rules below need a real date. A date with a time and an offset could fall on another day here.
+        Validator::make($data, ['date' => ['required', 'date_format:Y-m-d']])->validate();
         $shiftDate = CarbonImmutable::parse($data['date']);
 
         return [
@@ -74,7 +77,7 @@ readonly class ToggleShiftReservationControllerRules
             'do_reserve' => ['required', 'boolean'],
             'date' => [
                 'required',
-                'date',
+                'date_format:Y-m-d',
                 'after_or_equal:today',
                 // 'before_or_equal:last day of next month zulu',
                 function (string $attribute, mixed $value, Closure $fail) use ($data, $isAdmin) {

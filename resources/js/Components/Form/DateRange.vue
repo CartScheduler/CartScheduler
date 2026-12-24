@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { parseISO, addDays, formatISO  } from "date-fns";
 import { computed, watch, ref, useId } from "vue";
+import useSiteToday from "@/Composables/useSiteToday";
 import JetInputError from "@/Jetstream/InputError.vue";
 import JetLabel from "@/Jetstream/Label.vue";
 
@@ -57,14 +58,16 @@ watch(end, (value) => {
   }
 });
 
-const startMinDate = computed(() => props.allowPastDates ? undefined : new Date());
+const siteToday = useSiteToday();
+
+const startMinDate = computed(() => props.allowPastDates ? undefined : siteToday());
 
 const endMinDate = computed(() => {
   if (start.value) {
     return props.allowSameDayEnd ? start.value : addDays(start.value, 1);
   }
 
-  return props.allowPastDates ? undefined : addDays(new Date(), 1);
+  return props.allowPastDates ? undefined : addDays(siteToday(), 1);
 });
 
 const maxDate = computed(() => end.value
