@@ -610,6 +610,40 @@ test('sister cannot be moved to a shift requiring a brother', function () {
     $this->assertDatabaseCount('shift_user', 2);
 });
 
+test('volunteers on other dates do not decide whether a sister can be moved to a shift requiring a brother', function (array $volunteers, bool $isAllowed) {
+    $admin = User::factory()->adminRoleUser()->create(['is_enabled' => true]);
+    $sister = User::factory()->female()->enabled()->create();
+    $newLocation = Location::factory()->requiresBrother()->threeVolunteers()->has(Shift::factory()->everyDay9am())->create();
+    $oldLocation = Location::factory()->threeVolunteers()->has(Shift::factory()->everyDay9am())->create();
+    $newShift = $newLocation->shifts[0];
+    $oldShift = $oldLocation->shifts[0];
+
+    $oldShift->attachUserOnDate($sister, '2023-01-03', $admin, AssignmentSource::Admin);
+    foreach ($volunteers as [$gender, $date]) {
+        $newShift->attachUserOnDate(User::factory()->enabled()->create(['gender' => $gender]), $date, $admin, AssignmentSource::Admin);
+    }
+
+    $response = $this->actingAs($admin)
+        ->putJson('/admin/move-volunteer-to-shift', [
+            'date' => '2023-01-03',
+            'location_id' => $newLocation->id,
+            'shift_id' => $newShift->id,
+            'old_shift_id' => $oldShift->id,
+            'user_id' => $sister->id,
+        ]);
+
+    $isAllowed
+        ? $response->assertSuccessful()
+        : $response->assertUnprocessable()->assertJsonPath('error_code', ErrorApiResource::CODE_BROTHER_REQUIRED);
+
+    expect($newShift->getUsersOnDate('2023-01-03')->whereKey($sister->id)->exists())->toBe($isAllowed)
+        ->and($oldShift->getUsersOnDate('2023-01-03')->whereKey($sister->id)->exists())->toBe(! $isAllowed);
+})->with([
+    'sisters only on another date' => [[['female', '2023-01-04'], ['female', '2023-01-04']], true],
+    'a brother only on another date' => [[['female', '2023-01-03'], ['female', '2023-01-03'], ['male', '2023-01-04']], false],
+    'a brother on the date' => [[['female', '2023-01-03'], ['male', '2023-01-03']], true],
+]);
+
 test('move volunteer when duplicate shifts with one disabled', function () {
     $admin = User::factory()->adminRoleUser()->create(['is_enabled' => true]);
     $location1Users = User::factory()->enabled()->count(3)->create();
