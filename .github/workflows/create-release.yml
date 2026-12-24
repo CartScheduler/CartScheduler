@@ -90,10 +90,12 @@ jobs:
 
       # Sites migrate from the packaged files, so check the zip itself can migrate a fresh
       # database. A migration that needs a file the zip leaves out then fails here, not on a site.
-      - name: Setup MySQL
+      # MariaDB, because that is what live sites run.
+      - name: Setup MariaDB
         uses: shogo82148/actions-setup-mysql@e9b8c2c44bcbe63cf28905ab9fc8dd2ebb017abc # v1.57.0
         with:
-          mysql-version: '8.0'
+          distribution: mariadb
+          mysql-version: '11.4'
 
       - name: Check the release migrates a fresh database
         env:

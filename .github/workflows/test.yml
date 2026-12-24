@@ -3,8 +3,24 @@ name: Laravel Test
 on: [ workflow_call, workflow_dispatch ]
 
 jobs:
-  laravel-tests:
+  database-tests:
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
+
+    # Live sites run MariaDB, which we recommend. MySQL is supported too.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: MariaDB 11.4
+            distribution: mariadb
+            version: '11.4'
+            static-checks: false
+          # The style, type and lint checks don't use the database, so only one of the jobs runs them.
+          - name: MySQL 8.0
+            distribution: mysql
+            version: '8.0'
+            static-checks: true
 
     steps:
       - name: Setup PHP
@@ -15,10 +31,11 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v6
 
-      - name: Setup MySQL
+      - name: Setup database
         uses: shogo82148/actions-setup-mysql@e9b8c2c44bcbe63cf28905ab9fc8dd2ebb017abc # v1.57.0
         with:
-          mysql-version: '8.0'
+          distribution: ${{ matrix.distribution }}
+          mysql-version: ${{ matrix.version }}
 
       - name: Create testing database
         run: mysql -uroot -h127.0.0.1 -e 'SELECT version(); CREATE DATABASE IF NOT EXISTS testing;'
@@ -30,6 +47,7 @@ jobs:
         run: composer install --no-ansi --no-interaction --no-scripts --no-progress --prefer-dist
 
       - name: Check code style
+        if: matrix.static-checks
         run: vendor/bin/pint --test
 
       - name: Generate application key
@@ -60,15 +78,18 @@ jobs:
       # laravel.d.ts is generated from app/ and committed. Regenerating it must not change it,
       # otherwise the type check below would run against stale types.
       - name: Check generated TypeScript types are up to date
+        if: matrix.static-checks
         run: |
           php artisan typescript:transform
           git diff --exit-code -- resources/js/types/laravel.d.ts \
             || { echo "::error::laravel.d.ts is stale. Run 'php artisan typescript:transform' and commit it."; exit 1; }
 
       - name: Check TypeScript types
+        if: matrix.static-checks
         run: npm run typecheck
 
       - name: Lint front end
+        if: matrix.static-checks
         run: npx eslint .
 
       - name: Compile front-end assets
@@ -79,3 +100,18 @@ jobs:
           DB_CONNECTION: mysql
           DB_DATABASE: testing
         run: vendor/bin/pest
+
+  # Branch protection requires a check with this job's name, so don't rename it. It must run and fail when a
+  # database job fails: a skipped check counts as passed.
+  laravel-tests:
+    needs: database-tests
+    if: always()
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check that the tests passed on every database
+        env:
+          RESULT: ${{ needs.database-tests.result }}
+        run: |
+          echo "Database tests: $RESULT"
+          [ "$RESULT" = success ]
