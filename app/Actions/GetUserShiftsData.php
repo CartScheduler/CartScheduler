@@ -34,12 +34,9 @@ class GetUserShiftsData
                 'locations.max_volunteers',
                 'locations.name as location_name',
             ])
-            ->join('shifts', 'shifts.id', '=', 'shift_user.shift_id')
-            ->join('locations', 'locations.id', '=', 'shifts.location_id')
+            ->joinEnabledShift()
             ->where('shift_user.user_id', $user->id)
             ->whereBetween('shift_user.shift_date', [$startDate, $endDate])
-            ->where('shifts.is_enabled', true)
-            ->where('locations.is_enabled', true)
             ->tap(ShiftUser::whereShiftRunsOnAssignmentDate(...))
             ->orderBy('shift_user.shift_date')
             ->orderBy('locations.name')
