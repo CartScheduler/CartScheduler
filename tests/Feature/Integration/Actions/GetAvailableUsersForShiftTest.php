@@ -574,3 +574,66 @@ test('last shift details all come from the most recent shift', function () {
         ->last_shift_start_time->toBe('09:00:00')
         ->last_location_name->toBe('Morning Location');
 });
+
+test('the last shift ignores disabled shifts and shifts at disabled locations', function () {
+    $user = User::factory()->enabled()->create();
+    $userWithOnlyDisabledShifts = User::factory()->enabled()->create();
+
+    $enabledShift = Shift::factory()->everyDay9am()->for(Location::factory()->state(['name' => 'Enabled Location']))->create();
+    $disabledShift = Shift::factory()->everyDay9am()->for(Location::factory())->create(['is_enabled' => false]);
+    $shiftAtDisabledLocation = Shift::factory()->everyDay9am()->for(Location::factory()->state(['is_enabled' => false]))->create();
+
+    ShiftUser::factory()
+        ->forEachSequence(
+            ['user_id' => $user->id, 'shift_id' => $enabledShift->id, 'shift_date' => '2023-05-01'],
+            ['user_id' => $user->id, 'shift_id' => $disabledShift->id, 'shift_date' => '2023-05-02'],
+            ['user_id' => $user->id, 'shift_id' => $shiftAtDisabledLocation->id, 'shift_date' => '2023-05-03'],
+            ['user_id' => $userWithOnlyDisabledShifts->id, 'shift_id' => $disabledShift->id, 'shift_date' => '2023-05-02'],
+        )
+        ->create();
+
+    $availableUsers = $this->getAvailableUsersForShift->execute(
+        shift: $enabledShift,
+        date: Carbon::parse('2023-05-15'),
+        showOnlyAvailable: false,
+        showOnlyResponsibleBros: false,
+        hidePublishers: false,
+        showOnlyElders: false,
+        showOnlyMinisterialServants: false,
+    )->keyBy('id');
+
+    expect($availableUsers[$user->id])
+        ->last_shift_date->toBe('2023-05-01')
+        ->last_location_name->toBe('Enabled Location')
+        ->and($availableUsers[$userWithOnlyDisabledShifts->id]->last_shift_date)->toBeNull();
+});
+
+test('a volunteer with several holidays is listed once, and only when none covers the date', function () {
+    $this->settings->enableUserAvailability = true;
+    $this->settings->save();
+
+    $shift = Shift::factory()->everyDay9am()->for(Location::factory())->create();
+    $user = User::factory()->enabled()->has(UserAvailability::factory()->weekdays9To5(), 'availability')->create();
+    UserVacation::factory()
+        ->forEachSequence(
+            ['user_id' => $user->id, 'start_date' => '2023-05-01', 'end_date' => '2023-05-03'],
+            ['user_id' => $user->id, 'start_date' => '2023-05-16', 'end_date' => '2023-05-17'],
+        )
+        ->create();
+
+    $listedOn = fn (string $date) => $this->getAvailableUsersForShift->execute(
+        shift: $shift,
+        date: Carbon::parse($date),
+        showOnlyAvailable: true,
+        showOnlyResponsibleBros: false,
+        hidePublishers: false,
+        showOnlyElders: false,
+        showOnlyMinisterialServants: false,
+    );
+
+    expect($listedOn('2023-05-15'))->toHaveCount(1)
+        ->and($listedOn('2023-05-15')->first()->is_on_holiday)->toBeFalse()
+        ->and($listedOn('2023-05-16'))->toBeEmpty()
+        ->and($listedOn('2023-05-17'))->toBeEmpty()
+        ->and($listedOn('2023-05-18'))->toHaveCount(1);
+});

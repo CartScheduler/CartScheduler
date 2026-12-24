@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Settings\GeneralSettings;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -26,39 +27,16 @@ class GetAvailableUsersForShift
         $canOnlyBrothersRegister = $this->canOnlyBrothersBook($shift, $date);
 
         return User::query()
-            ->distinct()
             ->select(['users.*', 'last_shift_date', 'last_shift_start_time', 'last_location_name'])
             ->when($this->settings->enableUserAvailability, fn (Builder $query) => $query
                 ->addSelect(['filled_sundays', 'filled_mondays', 'filled_tuesdays', 'filled_wednesdays', 'filled_thursdays', 'filled_fridays', 'filled_saturdays'])
                 ->addSelect(['num_sundays', 'num_mondays', 'num_tuesdays', 'num_wednesdays', 'num_thursdays', 'num_fridays', 'num_saturdays', 'comments'])
                 ->tap(fn (Builder $query) => $this->getDayCounts($query, $date))
                 ->leftJoin(table: 'user_availabilities', first: 'users.id', operator: '=', second: 'user_availabilities.user_id')
-                ->tap(fn (Builder $query) => $this->selectIsOnHoliday($query, $date))
+                // The admin UI shows this as an "On holiday" label, so admins notice it when they list everyone (showAll).
+                ->withExists(['vacations as is_on_holiday' => fn (Builder $query) => $this->whereCoversDate($query, $date)])
             )
-            ->leftJoinSub(
-                query: DB::query()
-                    ->select(['user_id'])
-                    ->selectRaw('MAX(shift_date) as last_shift_date')
-                    // The time and location must use the same order, so that they come from the same shift as the date.
-                    // A MAX() of the time would return the latest time of day of any of the volunteer's shifts.
-                    ->selectRaw("SUBSTRING_INDEX(GROUP_CONCAT(shifts.start_time ORDER BY shift_date DESC, shifts.start_time DESC), ',', 1) as last_shift_start_time")
-                    ->selectRaw("SUBSTRING_INDEX(GROUP_CONCAT(locations.name ORDER BY shift_date DESC, shifts.start_time DESC SEPARATOR '||'), '||', 1) as last_location_name")
-                    ->from('shift_user')
-                    ->join(table: 'shifts', first: fn (JoinClause $join) => $join
-                        ->on('shift_user.shift_id', '=', 'shifts.id')
-                        ->where('shifts.is_enabled', true)
-                        // Note, not "excluding" 'shifts.available_from' and 'shifts.available_to' here, because we want
-                        // to include shifts that are disabled by the date.
-                    )
-                    ->join(table: 'locations', first: fn (JoinClause $join) => $join
-                        ->on('shifts.location_id', '=', 'locations.id')
-                        ->where('locations.is_enabled', true)
-                    )
-                    ->groupBy('user_id'),
-                as: 'last_shift',
-                first: 'last_shift.user_id',
-                operator: '=',
-                second: 'users.id')
+            ->leftJoinSub(query: $this->lastShifts(), as: 'last_shift', first: 'last_shift.user_id', operator: '=', second: 'users.id')
             ->where('users.is_enabled', true)
             ->whereDoesntHave('bookings', fn (Builder $query) => $query
                 ->join(table: 'shifts', first: fn (JoinClause $join) => $join
@@ -81,12 +59,7 @@ class GetAvailableUsersForShift
                 ->tap(fn (Builder $query) => $this->queryIsAvailableOnDayOfWeek($query, $date))
                 ->tap(fn (Builder $query) => $this->queryIsAvailableAtHour($query, $date, $shift->start_hour))
                 ->tap(fn (Builder $query) => $this->queryIsAvailableAtHour($query, $date, $shift->end_hour))
-                ->leftJoin(table: 'user_vacations', first: 'users.id', operator: '=', second: 'user_vacations.user_id')
-                ->withCount(['vacations as vacations_count' => fn (Builder $query) => $query
-                    ->where('start_date', '<=', $date)
-                    ->where('end_date', '>=', $date),
-                ])
-                ->having('vacations_count', '=', 0)
+                ->whereDoesntHave('vacations', fn (Builder $query) => $this->whereCoversDate($query, $date))
             )
             ->when($this->settings->enableUserLocationChoices && $showOnlyAvailable, fn (Builder $query) => $query
                 ->leftJoin(table: 'user_roster_locations', first: 'users.id', operator: '=', second: 'user_roster_locations.user_id')
@@ -108,15 +81,57 @@ class GetAvailableUsersForShift
     }
 
     /**
-     * Adds is_on_holiday: whether the volunteer has a Holiday on the shift date. The admin UI shows it as an
-     * "On holiday" label, so admins notice it when they list everyone (showAll).
+     * The date, start time and location of each volunteer's most recently rostered shift, including upcoming ones.
+     *
+     * It finds each volunteer's latest date first, then reads only the shifts on that date. That is much faster than
+     * grouping or ranking every assignment, as long as shift_user keeps its (user_id, shift_date) index. The enabled
+     * shifts are looked up beforehand because joining them in the subquery stops MySQL using the order of that index.
      */
-    private function selectIsOnHoliday(Builder $query, Carbon $date): void
+    private function lastShifts(): QueryBuilder
     {
-        $query->selectRaw(
-            'EXISTS (SELECT 1 FROM user_vacations WHERE user_vacations.user_id = users.id AND DATE(user_vacations.start_date) <= ? AND DATE(user_vacations.end_date) >= ?) AS is_on_holiday',
-            [$date->toDateString(), $date->toDateString()],
-        );
+        // Note, not "excluding" 'shifts.available_from' and 'shifts.available_to' here, because we want to include
+        // shifts that are disabled by the date.
+        $enabledShiftIds = Shift::query()
+            ->where('is_enabled', true)
+            ->whereRelation('location', 'is_enabled', true)
+            ->pluck('id');
+
+        $latestDates = DB::table('users')
+            ->select('users.id as user_id')
+            ->selectSub(
+                query: DB::table('shift_user')
+                    ->select('shift_date')
+                    ->whereColumn('shift_user.user_id', 'users.id')
+                    ->whereIntegerInRaw('shift_id', $enabledShiftIds)
+                    ->orderByDesc('shift_date')
+                    ->limit(1),
+                as: 'shift_date',
+            );
+
+        return DB::query()
+            ->select(['latest.user_id', 'latest.shift_date as last_shift_date'])
+            // Both use the same order, so that the time and location come from the same shift.
+            ->selectRaw("SUBSTRING_INDEX(GROUP_CONCAT(shifts.start_time ORDER BY shifts.start_time DESC, shifts.id DESC), ',', 1) as last_shift_start_time")
+            ->selectRaw("SUBSTRING_INDEX(GROUP_CONCAT(locations.name ORDER BY shifts.start_time DESC, shifts.id DESC SEPARATOR '||'), '||', 1) as last_location_name")
+            ->fromSub($latestDates, 'latest')
+            ->join('shift_user', fn (JoinClause $join) => $join
+                ->on('shift_user.user_id', '=', 'latest.user_id')
+                ->on('shift_user.shift_date', '=', 'latest.shift_date')
+            )
+            ->join('shifts', 'shifts.id', '=', 'shift_user.shift_id')
+            ->join('locations', 'locations.id', '=', 'shifts.location_id')
+            ->whereIntegerInRaw('shift_user.shift_id', $enabledShiftIds)
+            ->groupBy('latest.user_id', 'latest.shift_date');
+    }
+
+    /**
+     * Only Holidays that include the date. Holidays are whole days, first and last day included.
+     */
+    private function whereCoversDate(Builder $holidays, Carbon $date): void
+    {
+        $holidays
+            ->whereDate('start_date', '<=', $date)
+            ->whereDate('end_date', '>=', $date);
     }
 
     private function queryIsAvailableOnDayOfWeek(Builder $query, string $date): void
@@ -173,7 +188,7 @@ class GetAvailableUsersForShift
             ->selectRaw('SUM(num_thursdays) AS filled_thursdays')
             ->selectRaw('SUM(num_fridays) AS filled_fridays')
             ->selectRaw('SUM(num_saturdays) AS filled_saturdays')
-            ->fromSub(fn (\Illuminate\Database\Query\Builder $query) => $query
+            ->fromSub(fn (QueryBuilder $query) => $query
                 ->selectRaw('user_id')
                 ->selectRaw('IF(DAYOFWEEK(shift_user.shift_date) = 1, 1, 0) AS num_sundays')
                 ->selectRaw('IF(DAYOFWEEK(shift_user.shift_date) = 2, 1, 0) AS num_mondays')

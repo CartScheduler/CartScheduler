@@ -11,7 +11,6 @@ class GetOutstandingReportCount
     {
         return DB::query()
             ->distinct()
-            ->select('su.shift_date', 'su.shift_id')
             ->from('shift_user', 'su')
             ->leftJoin('reports as r', fn (JoinClause $join) => $join
                 ->on('r.shift_id', '=', 'su.shift_id')
@@ -19,7 +18,6 @@ class GetOutstandingReportCount
             )
             ->whereTodayOrBefore('su.shift_date')
             ->whereNull('r.shift_id') // Makes sure there are no reports
-            ->get()
-            ->count();
+            ->count(['su.shift_date', 'su.shift_id']);
     }
 }
