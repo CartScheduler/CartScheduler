@@ -44,12 +44,12 @@ class AdminDashboardController extends Controller
             'totalUsers' => Cache::flexible(
                 key: CacheKey::TotalUsers,
                 ttl: [7200, 10800],
-                callback: static fn () => User::all()->count()
+                callback: static fn () => User::count()
             ),
             'totalLocations' => Cache::flexible(
                 key: CacheKey::TotalLocations,
                 ttl: [60, 300],
-                callback: static fn () => Location::all()->count()
+                callback: static fn () => Location::count()
             ),
             'shiftFilledData' => Cache::flexible(
                 key: CacheKey::ShiftFilledData,
