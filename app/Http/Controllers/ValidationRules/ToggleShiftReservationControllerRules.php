@@ -12,7 +12,6 @@ use App\Settings\GeneralSettings;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonPeriod;
 use Closure;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Carbon;
@@ -31,8 +30,6 @@ readonly class ToggleShiftReservationControllerRules
     public function execute(User $user, array $data, bool $isAdmin = false): array
     {
         $shiftDate = CarbonImmutable::parse($data['date']);
-        // englishDayOfWeek, not dayName: dayName is translated, and the column names are in English.
-        $dayOfWeek = 'day_'.strtolower($shiftDate->englishDayOfWeek);
 
         return [
             'location' => [
@@ -48,7 +45,7 @@ readonly class ToggleShiftReservationControllerRules
                 'integer',
                 Rule::exists('shifts', 'id')
                     ->where('is_enabled', true)
-                    ->where($dayOfWeek, true),
+                    ->where(Shift::weekdayColumn($shiftDate), true),
                 Rule::when($data['do_reserve'] === true,
                     [
                         Rule::unique('shift_user', 'shift_id')
@@ -118,23 +115,7 @@ readonly class ToggleShiftReservationControllerRules
                 ->where('shift_user.shift_date', $shiftDate->toDateString())
             )
             ->where('shifts.is_enabled', true)
-            ->where(fn (Builder $query) => $query
-                ->whereNull('shifts.available_from')
-                ->orWhere('shifts.available_from', '<=', $shiftDate->toDateString())
-            )
-            ->where(fn (Builder $query) => $query
-                ->whereNull('shifts.available_to')
-                ->orWhere('shifts.available_to', '>=', $shiftDate->toDateString())
-            )
-            ->tap(fn (Builder $query) => match ($shiftDate->dayOfWeekIso) {
-                1 => $query->where('shifts.day_monday', true),
-                2 => $query->where('shifts.day_tuesday', true),
-                3 => $query->where('shifts.day_wednesday', true),
-                4 => $query->where('shifts.day_thursday', true),
-                5 => $query->where('shifts.day_friday', true),
-                6 => $query->where('shifts.day_saturday', true),
-                7 => $query->where('shifts.day_sunday', true),
-            })
+            ->runningOn($shiftDate)
             ->get();
 
         $requestedShift = Shift::find($shiftId);
@@ -236,13 +217,7 @@ readonly class ToggleShiftReservationControllerRules
      */
     private function isShiftRunningOnDate(CarbonImmutable $shiftDate, int $shiftId, Closure $fail): void
     {
-        $shift = Shift::find($shiftId);
-        $date = $shiftDate->toDateString();
-
-        $availableFrom = $shift?->available_from ? Carbon::parse($shift->available_from)->toDateString() : null;
-        $availableTo = $shift?->available_to ? Carbon::parse($shift->available_to)->toDateString() : null;
-
-        if (($availableFrom && $availableFrom > $date) || ($availableTo && $availableTo < $date)) {
+        if (Shift::query()->whereKey($shiftId)->runningOn($shiftDate)->doesntExist()) {
             $fail('This shift does not run on that date.');
         }
     }

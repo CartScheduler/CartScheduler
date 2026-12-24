@@ -134,37 +134,21 @@ class GetAvailableUsersForShift
             ->whereDate('end_date', '>=', $date);
     }
 
-    private function queryIsAvailableOnDayOfWeek(Builder $query, string $date): void
+    private function queryIsAvailableOnDayOfWeek(Builder $query, Carbon $date): void
     {
-        $query->whereRaw("CASE
-                                    WHEN DAYOFWEEK('$date') = 1 THEN user_availabilities.num_sundays
-                                    WHEN DAYOFWEEK('$date') = 2 THEN user_availabilities.num_mondays
-                                    WHEN DAYOFWEEK('$date') = 3 THEN user_availabilities.num_tuesdays
-                                    WHEN DAYOFWEEK('$date') = 4 THEN user_availabilities.num_wednesdays
-                                    WHEN DAYOFWEEK('$date') = 5 THEN user_availabilities.num_thursdays
-                                    WHEN DAYOFWEEK('$date') = 6 THEN user_availabilities.num_fridays
-                                    WHEN DAYOFWEEK('$date') = 7 THEN user_availabilities.num_saturdays
-                                    END > 0");
+        $query->where('user_availabilities.num_'.strtolower($date->englishDayOfWeek).'s', '>', 0);
     }
 
-    private function queryIsAvailableAtHour(Builder $query, string $date, int $hour): void
+    private function queryIsAvailableAtHour(Builder $query, Carbon $date, int $hour): void
     {
-        $query->whereRaw("FIND_IN_SET($hour, CASE
-                                    WHEN DAYOFWEEK('$date') = 1 THEN user_availabilities.day_sunday
-                                    WHEN DAYOFWEEK('$date') = 2 THEN user_availabilities.day_monday
-                                    WHEN DAYOFWEEK('$date') = 3 THEN user_availabilities.day_tuesday
-                                    WHEN DAYOFWEEK('$date') = 4 THEN user_availabilities.day_wednesday
-                                    WHEN DAYOFWEEK('$date') = 5 THEN user_availabilities.day_thursday
-                                    WHEN DAYOFWEEK('$date') = 6 THEN user_availabilities.day_friday
-                                    WHEN DAYOFWEEK('$date') = 7 THEN user_availabilities.day_saturday
-                                    END)");
+        $query->whereRaw('FIND_IN_SET(?, user_availabilities.day_'.strtolower($date->englishDayOfWeek).')', [$hour]);
     }
 
     private function getOverlappingShifts(Shift $shift, Carbon $date): \Illuminate\Support\Collection
     {
         return Shift::query()
             ->select(['id'])
-            ->where($this->getDayOfWeekForDate($date), true)
+            ->where(Shift::weekdayColumn($date), true)
             ->where('start_time', '<', $shift->end_time)
             ->where('end_time', '>', $shift->start_time)
             ->get()
@@ -231,13 +215,5 @@ class GetAvailableUsersForShift
         }
 
         return true;
-    }
-
-    /**
-     * format of lowercase 'L' ('l') returns the lowercase full day name of the week in English
-     */
-    private function getDayOfWeekForDate(Carbon $date): string
-    {
-        return 'day_'.strtolower($date->format('l'));
     }
 }

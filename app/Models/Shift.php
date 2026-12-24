@@ -3,7 +3,10 @@
 namespace App\Models;
 
 use App\Enums\AssignmentSource;
+use Carbon\CarbonImmutable;
 use Database\Factories\ShiftFactory;
+use DateTimeInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -102,6 +105,35 @@ class Shift extends Model
     public function getUsersOnDate(Carbon|string $date): BelongsToMany
     {
         return $this->users()->wherePivot('shift_date', is_string($date) ? $date : $date->toDateString());
+    }
+
+    /**
+     * Only shifts that run on the date: its weekday is ticked, and it is inside their available from/to dates. For an
+     * assignment, where the date is a column, use ShiftUser::whereShiftRunsOnAssignmentDate().
+     *
+     * @param  Builder<Shift>  $query
+     */
+    public function scopeRunningOn(Builder $query, DateTimeInterface|string $date): void
+    {
+        $day = CarbonImmutable::parse($date)->toDateString();
+
+        $query
+            ->where('shifts.'.self::weekdayColumn($date), true)
+            ->where(fn (Builder $query) => $query
+                ->whereNull('shifts.available_from')
+                ->orWhereDate('shifts.available_from', '<=', $day))
+            ->where(fn (Builder $query) => $query
+                ->whereNull('shifts.available_to')
+                ->orWhereDate('shifts.available_to', '>=', $day));
+    }
+
+    /**
+     * The column that says whether a shift runs on the date's weekday, such as day_monday.
+     */
+    public static function weekdayColumn(DateTimeInterface|string $date): string
+    {
+        // englishDayOfWeek, not dayName: dayName is translated, and the column names are in English.
+        return 'day_'.strtolower(CarbonImmutable::parse($date)->englishDayOfWeek);
     }
 
     /**
