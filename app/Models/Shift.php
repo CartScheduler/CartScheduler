@@ -128,6 +128,28 @@ class Shift extends Model
     }
 
     /**
+     * The same rule as scopeRunningOn(), for checking a loaded shift against many dates without a query for each one.
+     *
+     * The weekday columns are passed in, so that they are worked out once and not again for every shift.
+     *
+     * @param  array<string, string>  $weekdayColumns  The weekdayColumn() of each date, keyed by date (YYYY-MM-DD)
+     * @return array<int, string> The dates the shift runs on
+     */
+    public function datesRunningOn(array $weekdayColumns): array
+    {
+        $tickedColumns = array_filter(array_unique($weekdayColumns), fn (string $column) => $this->{$column});
+        $availableFrom = $this->available_from;
+        $availableTo = $this->available_to;
+
+        return array_keys(array_filter(
+            array_intersect($weekdayColumns, $tickedColumns),
+            static fn (string $date) => ($availableFrom === null || $availableFrom <= $date)
+                && ($availableTo === null || $availableTo >= $date),
+            ARRAY_FILTER_USE_KEY,
+        ));
+    }
+
+    /**
      * The column that says whether a shift runs on the date's weekday, such as day_monday.
      */
     public static function weekdayColumn(DateTimeInterface|string $date): string

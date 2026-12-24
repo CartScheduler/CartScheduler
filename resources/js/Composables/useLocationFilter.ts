@@ -102,7 +102,8 @@ export default function(timezone: Ref<string>, canAdmin = false, initialDate?: D
       return b.gender.localeCompare(a.gender);
     });
 
-    const length = maxVolunteers >= volunteers.length ? maxVolunteers - volunteers.length : maxVolunteers;
+    // Never below zero: a shift can have too many volunteers after an admin lowers the location's maximum.
+    const length = Math.max(0, maxVolunteers - volunteers.length);
 
     if (length) {
       // Add nulls to the end of the array to indicate empty slots

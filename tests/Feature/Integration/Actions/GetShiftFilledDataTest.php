@@ -1,6 +1,8 @@
 <?php
 
+use App\Actions\GetAvailableShiftsCount;
 use App\Actions\GetShiftFilledData;
+use App\Enums\AssignmentSource;
 use App\Models\Location;
 use App\Models\Shift;
 use App\Models\ShiftUser;
@@ -12,7 +14,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
-    $this->getShiftFilledData = new GetShiftFilledData;
+    $this->getShiftFilledData = app(GetShiftFilledData::class);
 });
 
 test('filled shifts data is returning correct data', function () {
@@ -55,4 +57,23 @@ test('filled shifts data is returning correct data', function () {
     // Confirm the default period is month
     $shiftFilledData = $this->getShiftFilledData->execute();
     expect($shiftFilledData)->toHaveCount(31);
+});
+
+test('volunteers on a day their shift no longer runs are not counted, the same as on the calendar', function () {
+    $this->travelTo('2023-10-02'); // Monday
+    $location = Location::factory()->state(['max_volunteers' => 2])->has(Shift::factory()->everyDay9am()->count(2))->create();
+    $users = User::factory()->count(3)->enabled()->create();
+    $location->shifts[0]->attachUserOnDate($users[0], '2023-10-02', $users[0], AssignmentSource::SelfBooked);
+    $location->shifts[1]->attachUserOnDate($users[1], '2023-10-02', $users[1], AssignmentSource::SelfBooked);
+    $location->shifts[1]->attachUserOnDate($users[2], '2023-10-02', $users[2], AssignmentSource::SelfBooked);
+    $location->shifts[1]->update(['day_monday' => false]);
+
+    $chart = $this->getShiftFilledData->execute('fortnight')[0];
+    $calendar = app(GetAvailableShiftsCount::class)->execute('2023-10-02', '2023-10-02')['2023-10-02'];
+
+    expect($chart->date)->toBe('2023-10-02')
+        ->and($chart->shifts_filled)->toBe(1)
+        ->and($chart->shifts_available)->toBe(2)
+        ->and($calendar->volunteer_count)->toBe(1)
+        ->and($calendar->max_allowed)->toBe(2);
 });

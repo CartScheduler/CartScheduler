@@ -11,8 +11,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 uses(RefreshDatabase::class);
 
 /*
-| Shift::runningOn() and ShiftUser::whereShiftRunsOnAssignmentDate() are the same rule, for a date in PHP and a date in
-| a column. Every case checks both, so they cannot drift apart.
+| Shift::runningOn(), Shift::datesRunningOn() and ShiftUser::whereShiftRunsOnAssignmentDate() are the same rule: for a query with
+| a date from PHP, for a loaded shift, and for a date in a column. Every case checks all three, so they cannot drift apart.
 */
 
 const NO_WEEKDAYS = [
@@ -37,9 +37,11 @@ function datesShiftRunsOn(array $shiftAttributes, array $dates): array
     }
 
     $fromPhpDate = array_values(array_filter($dates, fn (string $date) => Shift::query()->runningOn($date)->exists()));
+    $fromLoadedShift = $shift->fresh()->datesRunningOn(array_combine($dates, array_map(Shift::weekdayColumn(...), $dates)));
     $fromAssignmentDate = ShiftUser::query()->onShiftThatRuns()->orderBy('shift_date')->pluck('shift_date')->all();
 
-    expect($fromAssignmentDate)->toBe($fromPhpDate);
+    expect($fromAssignmentDate)->toBe($fromPhpDate)
+        ->and($fromLoadedShift)->toBe($fromPhpDate);
 
     return $fromPhpDate;
 }

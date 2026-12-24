@@ -253,4 +253,23 @@ describe("useLocationFilter", () => {
     expect(isSameDay(loadedDate.value, date.value)).toBe(false);
   });
 
+  it("shows no free places on a shift with too many volunteers", async () => {
+    vi.setSystemTime(new Date("2025-09-15"));
+    const data = structuredClone(shifts) as unknown as App.Data.AvailableShiftsData;
+    // The first shift has 4 volunteers. An admin then lowers the location's maximum to 3.
+    const location = data.locations[2]!;
+    location.max_volunteers = 3;
+    location.shifts = [location.shifts![0]!];
+    vi.mocked(axios.get).mockResolvedValueOnce({ data: { ...data, locations: [location] } });
+    const { emptyShiftsForTime, locations, getShifts } = useLocationFilter(timezone);
+
+    await getShifts();
+
+    const shift = locations.value[0]!.filterShifts![0]!;
+    expect(shift.volunteers).length(4);
+    expect(shift.volunteers).not.toContain(null);
+    expect(shift.freeShifts).toBe(0);
+    expect(locations.value[0]!.freeShifts).toBe(0);
+    expect(emptyShiftsForTime.value).toEqual([]);
+  });
 });
