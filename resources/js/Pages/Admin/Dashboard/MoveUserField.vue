@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { templateRef } from "@vueuse/core";
-import { addMinutes, areIntervalsOverlapping, format, getDay, parse, subMinutes } from "date-fns";
+import { differenceInMinutes, format, getDay, parse } from "date-fns";
 import { computed, ref, useId } from "vue";
 import type { EmptyShift, Shift } from "@/Composables/useLocationFilter";
 
@@ -29,11 +29,13 @@ const shiftStart = computed(() => parse(props.shift.start_time, "HH:mm:ss", prop
 const dayOfWeek = computed(() => getDay(props.date));
 const formattedDate = computed(() => format(props.date, "yyyy-MM-dd"));
 
+/** The server refuses a move to a shift that starts further away than this: see ShiftOverlapsOtherShiftRule. */
+const MAX_MINUTES_APART = 30;
+
+const startsNearby = (startTime: Date) => Math.abs(differenceInMinutes(startTime, shiftStart.value)) <= MAX_MINUTES_APART;
+
 const hasMatch = (shiftData:EmptyShift) => {
-  return areIntervalsOverlapping(
-    { start: subMinutes(shiftStart.value, 45), end: addMinutes(shiftStart.value, 45) },
-    { start: shiftData.startTime, end: addMinutes(shiftData.startTime, 30) },
-  )
+  return startsNearby(shiftData.startTime)
     && shiftData.locationId !== props.locationId
     && shiftData.days[dayOfWeek.value]
     && (
