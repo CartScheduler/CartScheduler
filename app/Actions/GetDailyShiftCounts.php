@@ -8,6 +8,7 @@ use App\Models\ShiftUser;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonPeriodImmutable;
 use Illuminate\Support\Collection;
+use stdClass;
 
 /**
  * How full each day is, for the calendar and the dashboard chart, so that both always show the same numbers.
@@ -31,27 +32,34 @@ class GetDailyShiftCounts
             ->where('locations.is_enabled', true)
             ->get();
 
-        $volunteerCounts = ShiftUser::query()
+        // Plain arrays, because this is read once for every shift on every day, and collections are several times slower.
+        $volunteerCounts = [];
+        ShiftUser::query()
             ->select('shift_date', 'shift_id')
             ->selectRaw('COUNT(*) as volunteer_count')
             ->whereBetween('shift_date', [$startDate, $endDate])
             ->groupBy('shift_date', 'shift_id')
             ->toBase()
             ->get()
-            ->groupBy('shift_date')
-            ->map(fn (Collection $counts) => $counts->pluck('volunteer_count', 'shift_id'));
+            ->each(function (stdClass $count) use (&$volunteerCounts) {
+                $volunteerCounts[$count->shift_date][$count->shift_id] = $count->volunteer_count;
+            });
 
         $weekdayColumns = collect(CarbonPeriodImmutable::create($startDate, $endDate))
-            ->mapWithKeys(fn (CarbonImmutable $date) => [$date->toDateString() => Shift::weekdayColumn($date)]);
+            ->mapWithKeys(fn (CarbonImmutable $date) => [$date->toDateString() => Shift::weekdayColumn($date)])
+            ->all();
 
-        $days = $weekdayColumns->map(fn () => new DailyShiftCountData);
+        $days = array_map(fn () => new DailyShiftCountData, $weekdayColumns);
 
         foreach ($shifts as $shift) {
-            foreach ($shift->datesRunningOn($weekdayColumns->all()) as $date) {
-                $days[$date]->addShift($volunteerCounts->get($date)?->get($shift->id) ?? 0, $shift->max_volunteers);
+            $shiftId = $shift->id;
+            $maxVolunteers = $shift->max_volunteers;
+
+            foreach ($shift->datesRunningOn($weekdayColumns) as $date) {
+                $days[$date]->addShift($volunteerCounts[$date][$shiftId] ?? 0, $maxVolunteers);
             }
         }
 
-        return $days;
+        return collect($days);
     }
 }
