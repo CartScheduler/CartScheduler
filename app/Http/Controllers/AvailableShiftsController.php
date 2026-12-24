@@ -7,6 +7,7 @@ use App\Actions\GetLocationsForShifts;
 use App\Actions\GetMaxShiftReservationDateAllowed;
 use App\Actions\GetUserShiftsData;
 use App\Data\AvailableShiftsData;
+use App\Data\DayShiftsData;
 use App\Data\LocationData;
 use Bugsnag\BugsnagLaravel\Facades\Bugsnag;
 use Carbon\Carbon;
@@ -22,6 +23,10 @@ class AvailableShiftsController extends Controller
         private readonly GetMaxShiftReservationDateAllowed $getMaxShiftReservationDateAllowed
     ) {}
 
+    /**
+     * With `?day_only=1` it returns only the chosen day's locations. The volunteer's own shifts and the free places
+     * cover every day they can book, so the calendar does not need them again each time a date is picked.
+     */
     public function __invoke(Request $request, string $shiftDate)
     {
         $user = $request->user();
@@ -57,6 +62,13 @@ class AvailableShiftsController extends Controller
                 'mobile_phone',
             ],
         );
+
+        if ($request->boolean('day_only')) {
+            return DayShiftsData::from([
+                'locations' => LocationData::collect($locations),
+                'maxDateReservation' => $formattedEndDate,
+            ]);
+        }
 
         $formattedStartDate = Carbon::today()->endOfDay()->format('Y-m-d');
         $shifts = $this->getUserShiftsData->execute($formattedStartDate, $formattedEndDate, $user);

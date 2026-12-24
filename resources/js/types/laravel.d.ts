@@ -55,6 +55,10 @@ declare namespace App.Data {
     locations: Array<App.Data.LocationData>;
     maxDateReservation: string;
   };
+  export type DayShiftsData = {
+    locations: Array<App.Data.LocationData>;
+    maxDateReservation: string;
+  };
   export type EmailPlaceholderData = {
     key: string;
     label: string;

@@ -99,16 +99,16 @@ describe("useReservation", () => {
     await first;
   });
 
-  it("toasts the error message and refetches when the server reports error_code 100", async () => {
-    vi.mocked(axios.post).mockRejectedValueOnce({
-      isAxiosError: true,
-      response: { data: { message: "Shift full", error_code: 100 } },
-    });
+  it.each([
+    { message: "Shift full", error_code: 100 },
+    { message: "The shift has already been taken." },
+  ])("toasts the error message and refetches when the booking is refused: $message", async (data) => {
+    vi.mocked(axios.post).mockRejectedValueOnce({ isAxiosError: true, response: { status: 422, data } });
     const { toggleReservation, getShifts } = setup();
 
     await toggleReservation(7, 5, true);
 
-    expect(toastSpies.error).toHaveBeenCalledWith("Shift full", "Error!", { timeout: 4000 });
+    expect(toastSpies.error).toHaveBeenCalledWith(data.message, "Error!", { timeout: 4000 });
     expect(getShifts).toHaveBeenCalledWith(false);
   });
 

@@ -49,9 +49,8 @@ export default function useReservation({ date, isLoading, getShifts, reservation
         throw e;
       }
       toast.error(e.response.data.message, "Error!", { timeout: 4000 });
-      if (e.response.data.error_code === 100) {
-        await getShifts(false);
-      }
+      // Refused, so what is on screen may be out of date.
+      await getShifts(false);
     } finally {
       isReserving.value = false;
       clearTimeout(timeoutId);
