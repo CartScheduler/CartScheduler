@@ -1,6 +1,6 @@
 import { useEventListener } from "@vueuse/core";
 import axios from "axios";
-import { endOfDay, formatISO, isAfter, isBefore, isSameDay, parse, setHours } from "date-fns";
+import { endOfDay, formatISO, isSameDay, parse, parseISO, setHours } from "date-fns";
 import { utcToZonedTime } from "date-fns-tz";
 import { computed, ref, shallowRef, triggerRef, watch } from "vue";
 import type { Ref } from "vue";
@@ -88,7 +88,7 @@ export default function(timezone: Ref<string>, canAdmin = false, initialDate?: D
         dayOnly ? { params: { day_only: 1 } } : undefined,
       );
       const maxDate = data.maxDateReservation
-        ? endOfDay(utcToZonedTime(data.maxDateReservation, timezone.value))
+        ? endOfDay(parseISO(data.maxDateReservation))
         : undefined;
 
       // A slow response can arrive after the person has moved to another date. Its locations are then for the wrong
@@ -193,17 +193,13 @@ export default function(timezone: Ref<string>, canAdmin = false, initialDate?: D
   };
 
   const addShift = (shifts: Shift[], shift: Shift) => {
-    if (shift.available_from) {
-      const from = utcToZonedTime(shift.available_from, timezone.value);
-      if (isBefore(date.value, from)) {
-        return false;
-      }
+    // All three are plain Y-m-d dates, which sort correctly as text. Reading them as moments moves them to another
+    // day when the device and the site are in different time zones.
+    if (shift.available_from && formattedDate.value < shift.available_from) {
+      return false;
     }
-    if (shift.available_to) {
-      const to = utcToZonedTime(`${shift.available_to}T23:59:59`, timezone.value);
-      if (isAfter(date.value, to)) {
-        return false;
-      }
+    if (shift.available_to && formattedDate.value > shift.available_to) {
+      return false;
     }
     shifts.push(shift);
     return true;

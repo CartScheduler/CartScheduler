@@ -6,7 +6,7 @@ import DatePicker from "@/Pages/Components/Dashboard/DatePicker.vue";
 import type { DateMark } from "@/types/types";
 
 /** Mutable so a test can put the user under roster restrictions. */
-const pageProps = vi.hoisted(() => ({ isUnrestricted: true }));
+const pageProps = vi.hoisted(() => ({ isUnrestricted: true, shiftAvailability: { timezone: "Australia/Melbourne" } }));
 
 vi.mock("@inertiajs/vue3", () => ({
   usePage: () => ({ props: pageProps }),

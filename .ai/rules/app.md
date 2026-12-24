@@ -5,8 +5,8 @@ paths:
 
 # App
 
-## Known timezone bugs, and the local/CI timezone split
-There are outstanding timezone bugs in the application, flagged 2026-09-11 and not yet diagnosed or fixed. Treat date and time handling as suspect until that work happens, and do not assume existing behaviour here is correct.
+## Dates are plain dates in the site's time zone, never UTC
+shift_date, available_from, available_to and Holidays are calendar dates, and shift times are clock times, where the site is (APP_TIMEZONE). Do not convert them to UTC: an early shift would move to the day before. Requests must send dates as plain Y-m-d, so validate them with `date_format:Y-m-d`, not `date`: that also accepts a time with an offset, which can be another day here. Moments such as created_at and sent_at are saved in the site's time zone too, and are sent to the browser with their offset. tests/Feature/App/SiteTimeZoneTest.php checks moments when the date differs from UTC.
 
 Related trap when verifying: CI copies `.env.example`, which sets `APP_TIMEZONE=UTC`. Local development uses `.env`, which sets `Australia/Melbourne`. A date-sensitive test can therefore pass locally and fail only on CI. The same two files also disagree on `CA_SHIFT_RESERVATION_DURATION` (1 MONTH vs 6 WEEK) and `CA_MAX_VOLUNTEERS_PER_SHIFT` (4 vs 5).
 
@@ -18,7 +18,7 @@ To reproduce CI's environment locally (use the compose service name: the contain
 The domain terms (Holiday, Availability, Assignment, Assignment source, Assignment issue, Release Period, Reservation Window) and the words to avoid are defined in GLOSSARY.md at the repo root. Read it before naming things or writing UI copy. The code names differ from some terms: a Holiday is the UserVacation model (user_vacations table), Availability is UserAvailability, and an Assignment is a ShiftUser row (shift_user table).
 
 ## Assignment issue: what the Holiday reason matches
-The Holiday reason (see GLOSSARY.md) matches an assignment dated today or later, for an enabled volunteer, on an enabled shift at an enabled location, whose date falls inside one of that volunteer's Holidays. The shift must also run on that date (its weekday ticked, and the date within available_from and available_to), because the dashboard shows no other shifts and the issue could not be cleared from there. Self-booked assignments count too. Holiday end_date is stored as end of day and the app has known timezone bugs (see the timezone rule), so test date matching under APP_TIMEZONE=UTC too.
+The Holiday reason (see GLOSSARY.md) matches an assignment dated today or later, for an enabled volunteer, on an enabled shift at an enabled location, whose date falls inside one of that volunteer's Holidays. The shift must also run on that date (its weekday ticked, and the date within available_from and available_to), because the dashboard shows no other shifts and the issue could not be cleared from there. Self-booked assignments count too. Holiday end_date is stored as end of day, so test date matching under APP_TIMEZONE=UTC too.
 
 ## Assignment issues never unassign the volunteer, and are never dismissed
 Volunteers may always add a Holiday, even over shifts they are assigned to. The app must not remove the volunteer from the shift; a scheduler chooses the replacement. Saving a Holiday shows the usual flash message only. The list of Assignment issues is computed from current data: an issue goes away only when the volunteer is removed from the shift, the Holiday changes, or the shift date passes. Moving the volunteer to another shift does not clear it: the dashboard's Move keeps the same date. There is no dismiss action; if the Holiday is wrong, an admin corrects the Holiday.
