@@ -1,5 +1,7 @@
 import { render } from "@testing-library/vue";
 import { format } from "date-fns";
+import PrimeVue from "primevue/config";
+import Listbox from "primevue/listbox";
 import { describe, expect, it } from "vitest";
 import MoveUserField from "@/Pages/Admin/Dashboard/MoveUserField.vue";
 import type { EmptyShift } from "@/Composables/useLocationFilter";
@@ -93,5 +95,28 @@ describe("MoveUserField", () => {
     ["2025-09-18", 0],
   ])("offers a shift only between its first and last dates: on %s, %i", (date, count) => {
     expect(offered([emptyShift({ available_from: "2025-09-15", available_to: "2025-09-17" })], { date })).toHaveLength(count);
+  });
+
+  it("fades the top and bottom of the list by how far it is scrolled", () => {
+    const { container } = render(MoveUserField, {
+      props: {
+        volunteer: { id: 1, name: "Alice", gender: "female" } as App.Data.UserData,
+        date: at("12:00"),
+        shift: { id: 10, start_time: "09:00:00" } as never,
+        locationId: 1,
+        emptyShiftsForTime: [emptyShift()],
+      },
+      global: {
+        plugins: [PrimeVue],
+        directives: { tooltip: {} },
+        stubs: { PPopover: { template: "<div><slot /></div>" }, PListbox: Listbox },
+      },
+    });
+
+    // The fades follow the element that scrolls, which PrimeVue renders inside the list box.
+    const host = container.querySelector(".scroll-gradient-y.scroll-edge-scope-y")!;
+    const scroller = host.querySelector(".scroll-edge-source-y") as HTMLElement;
+    expect(scroller.style.maxHeight).toBe("300px");
+    expect(scroller.querySelectorAll("[role=option]")).toHaveLength(1);
   });
 });

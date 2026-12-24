@@ -92,7 +92,8 @@ const select = () => {
       <PListbox v-model="model"
                 :options="shiftsForTime"
                 optionLabel="label"
-                class="relative scroll-gradient after:from-[var(--p-popover-background)] after:dark:from-[var(--p-popover-background)]"
+                class="scroll-edge-scope-y scroll-gradient-y relative before:from-[var(--p-popover-background)] after:from-[var(--p-popover-background)] before:dark:from-[var(--p-popover-background)] after:dark:from-[var(--p-popover-background)]"
+                :pt="{ listContainer: { class: 'scroll-edge-source-y' } }"
                 listStyle="max-height:300px"
                 @click="select">
         <template #option="{ option }">
