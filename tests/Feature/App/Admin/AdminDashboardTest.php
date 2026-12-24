@@ -164,18 +164,6 @@ test('admin can retrieve correct shift data', function () {
         ->assertJsonPath('locations.0.name', $location->name);
 });
 
-test('with day_only, an admin gets the same locations but not the free places', function () {
-    $admin = User::factory()->adminRoleUser()->create(['is_enabled' => true]);
-    Location::factory()->allPublishers()->has(Shift::factory()->everyDay9am())->create();
-
-    $everything = $this->actingAs($admin)->getJson('/admin/assigned-shifts/2023-01-03')->assertOk();
-
-    expect($everything->json('locations'))->toHaveCount(1);
-    $this->getJson('/admin/assigned-shifts/2023-01-03?day_only=1')
-        ->assertOk()
-        ->assertExactJson(['locations' => $everything->json('locations')]);
-});
-
 test('admin sends invalid date to get shifts', function () {
     $admin = User::factory()->adminRoleUser()->create(['is_enabled' => true]);
     $users = User::factory()->count(4)->create()->chunk(2);

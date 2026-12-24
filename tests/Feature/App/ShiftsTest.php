@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\AssignmentSource;
 use App\Enums\DBPeriod;
 use App\Models\Location;
 use App\Models\Shift;
@@ -116,7 +117,7 @@ test('one week only retrieve approved shifts after set time', function () {
         ->assertJsonHasKeys('freeShifts', '2023-02-25', '2023-03-05');
 });
 
-test('with day_only, a volunteer gets the same locations but not the calendar data', function (bool $isUnrestricted) {
+test('with day_only, a volunteer gets the same locations, and free places only if unrestricted', function (bool $isUnrestricted) {
     $this->setConfig(3, DBPeriod::Week, false, 'MON', '14:00');
     generateDBData('2023-02-02 12:30:00');
     // On the day of their own shift, because a restricted volunteer gets no locations on other days.
@@ -132,10 +133,46 @@ test('with day_only, a volunteer gets the same locations but not the calendar da
     expect($everything->json())->toHaveKeys(['locations', 'shifts', 'freeShifts', 'maxDateReservation'])
         ->and($everything->json('locations'))->not->toBeEmpty()
         ->and($dayOnly->json())->toBe([
+            'freeShifts' => array_filter(
+                $everything->json('freeShifts'),
+                fn (string $date) => str_starts_with($date, substr($assignment->shift_date, 0, 7)),
+                ARRAY_FILTER_USE_KEY,
+            ),
             'locations' => $everything->json('locations'),
             'maxDateReservation' => $everything->json('maxDateReservation'),
-        ]);
+        ])
+        ->and($dayOnly->json('freeShifts') !== [])->toBe($isUnrestricted);
 })->with(['unrestricted' => true, 'restricted' => false]);
+
+test('with day_only, free places cover the rest of the chosen month that can be booked', function (string $date, ?string $first, ?string $last) {
+    $this->setConfig(4, DBPeriod::Week, false, 'MON', '12:00');
+    generateDBData('2023-01-01 00:00:00');
+    $user = User::factory()->enabled()->create(['is_unrestricted' => true]);
+    $this->travelTo('2023-01-25 13:00:00');
+
+    $everything = $this->actingAs($user)->getJson('/shifts/2023-01-25')->assertSuccessful()->json('freeShifts');
+    $freeShifts = $this->getJson("/shifts/$date?day_only=1")->assertSuccessful()->json('freeShifts');
+
+    expect(array_key_first($freeShifts))->toBe($first)
+        ->and(array_key_last($freeShifts))->toBe($last)
+        ->and($freeShifts)->toBe(array_intersect_key($everything, $freeShifts));
+})->with([
+    'this month starts today' => ['2023-01-28', '2023-01-25', '2023-01-31'],
+    'last month stops at the last date that can be booked' => ['2023-02-10', '2023-02-01', '2023-02-26'],
+    'a past month has none' => ['2022-12-15', null, null],
+]);
+
+test('with day_only, free places include what other people have just booked', function () {
+    $this->setConfig(1, DBPeriod::Month, false, 'MON', '12:00');
+    $this->travelTo('2023-01-03 09:00:00');
+    $location = Location::factory()->allPublishers()->has(Shift::factory()->everyDay9am())->create(['max_volunteers' => 1]);
+    [$user, $other] = User::factory()->enabled()->count(2)->create(['is_unrestricted' => true]);
+    $isFree = fn () => $this->actingAs($user)->getJson('/shifts/2023-01-05?day_only=1')->json('freeShifts.2023-01-10.has_availability');
+
+    expect($isFree())->toBeTrue();
+    $location->shifts[0]->attachUserOnDate($other, '2023-01-10', $other, AssignmentSource::SelfBooked);
+    expect($isFree())->toBeFalse();
+});
 
 test('user cannot retrieve shifts before today', function () {
     $this->setConfig(1, DBPeriod::Month, false, 'MON', '12:00');
