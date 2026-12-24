@@ -116,6 +116,27 @@ test('one week only retrieve approved shifts after set time', function () {
         ->assertJsonHasKeys('freeShifts', '2023-02-25', '2023-03-05');
 });
 
+test('with day_only, a volunteer gets the same locations but not the calendar data', function (bool $isUnrestricted) {
+    $this->setConfig(3, DBPeriod::Week, false, 'MON', '14:00');
+    generateDBData('2023-02-02 12:30:00');
+    // On the day of their own shift, because a restricted volunteer gets no locations on other days.
+    $assignment = ShiftUser::with('user')->first();
+    $user = $assignment->user;
+    $user->update(['is_unrestricted' => $isUnrestricted]);
+    $this->travelTo("$assignment->shift_date 09:00:00");
+    $url = "/shifts/$assignment->shift_date";
+
+    $everything = $this->actingAs($user)->getJson($url)->assertSuccessful();
+    $dayOnly = $this->getJson("$url?day_only=1")->assertSuccessful();
+
+    expect($everything->json())->toHaveKeys(['locations', 'shifts', 'freeShifts', 'maxDateReservation'])
+        ->and($everything->json('locations'))->not->toBeEmpty()
+        ->and($dayOnly->json())->toBe([
+            'locations' => $everything->json('locations'),
+            'maxDateReservation' => $everything->json('maxDateReservation'),
+        ]);
+})->with(['unrestricted' => true, 'restricted' => false]);
+
 test('user cannot retrieve shifts before today', function () {
     $this->setConfig(1, DBPeriod::Month, false, 'MON', '12:00');
 

@@ -1,7 +1,8 @@
+import { useEventListener } from "@vueuse/core";
 import axios from "axios";
-import { endOfDay, formatISO, isAfter, isBefore, isSameDay, parse, setHours } from "date-fns";
+import { endOfDay, format, formatISO, isAfter, isBefore, isSameDay, parse, setHours } from "date-fns";
 import { utcToZonedTime } from "date-fns-tz";
-import { computed, ref, shallowRef, watch } from "vue";
+import { computed, ref, shallowRef, triggerRef, watch } from "vue";
 import type { Ref } from "vue";
 
 export type Location = App.Data.AvailableShiftsData["locations"][number] & {
@@ -27,6 +28,9 @@ export interface EmptyShift {
   available_to: string | undefined;
 }
 
+/** Coming back to the page sooner than this does not refresh it. */
+const REFRESH_AFTER_MS = 60_000;
+
 /**
  * @param initialDate The day to open on instead of today. Set here, before the picker mounts, so the calendar
  *   starts on that month: PrimeVue keeps showing the old month when its value changes from outside after mounting.
@@ -50,33 +54,83 @@ export default function(timezone: Ref<string>, canAdmin = false, initialDate?: D
   const hasLoaded = ref(false);
   const formattedDate = computed(() => date.value ? formatISO(date.value, { representation: "date" }) : "");
 
-  const getShifts = async (showLoader = true) => {
-    let timeoutId;
-    if (showLoader) {
-      timeoutId = setTimeout(() => isLoading.value = true, 1000);
-    }
+  let latestRequest = 0;
+  let latestCalendarRequest = 0;
+  let loaderTimeout: ReturnType<typeof setTimeout> | undefined;
+  /** When the calendar data was last fetched. */
+  let calendarLoadedAt = 0;
+  /** The calendar data fetched last, or being fetched. Undefined when there is none, so the next request gets it. */
+  let calendarPeriod: string | undefined;
+
+  /** Admins get the free places for one month at a time, and volunteers for every day they can book. */
+  const periodFor = (day: Date) => canAdmin ? format(day, "yyyy-MM") : "all";
+
+  /**
+   * Fetches the chosen day, and by default the calendar data as well: free places and the volunteer's own shifts.
+   */
+  const fetchShifts = async (showLoader: boolean, dayOnly: boolean) => {
+    const request = ++latestRequest;
     const requestedDate = date.value;
+    if (!dayOnly) {
+      latestCalendarRequest = request;
+      calendarPeriod = periodFor(requestedDate);
+    }
+
+    if (showLoader) {
+      clearTimeout(loaderTimeout);
+      loaderTimeout = setTimeout(() => isLoading.value = true, 1000);
+    }
+
+    let needsCalendar = false;
     try {
       const path = canAdmin ? route("admin.assigned-shifts", formattedDate.value) : route("shifts", formattedDate.value);
 
-      const response = await axios.get<App.Data.AvailableShiftsData>(path);
-      serverLocations.value = response.data.locations;
-      serverDates.value = response.data.shifts;
-      loadedDate.value = requestedDate;
-
-      // next two props used in non-admin view
-      freeShifts.value = response.data.freeShifts;
-      maxReservationDate.value = response.data.maxDateReservation
-        ? endOfDay(utcToZonedTime(response.data.maxDateReservation, timezone.value))
+      const { data } = await axios.get<App.Data.AvailableShiftsData | App.Data.DayShiftsData>(
+        path,
+        dayOnly ? { params: { day_only: 1 } } : undefined,
+      );
+      const maxDate = data.maxDateReservation
+        ? endOfDay(utcToZonedTime(data.maxDateReservation, timezone.value))
         : undefined;
+
+      // A slow response can arrive after the person has moved to another date. Its locations are then for the wrong
+      // day, but its calendar data is still wanted unless that has been asked for again.
+      if (request === latestRequest) {
+        serverLocations.value = data.locations;
+        loadedDate.value = requestedDate;
+      }
+      if ("freeShifts" in data) {
+        if (request === latestCalendarRequest) {
+          serverDates.value = data.shifts;
+          freeShifts.value = data.freeShifts;
+          maxReservationDate.value = maxDate;
+          calendarLoadedAt = Date.now();
+        }
+      } else if (request === latestRequest) {
+        // The volunteer's shifts have not changed, but whatever is worked out from them also depends on the day.
+        triggerRef(serverDates);
+        // More dates have been released since the calendar was loaded.
+        needsCalendar = maxDate?.getTime() !== maxReservationDate.value?.getTime();
+      }
+    } catch (e) {
+      if (request === latestCalendarRequest) {
+        calendarPeriod = undefined;
+      }
+      throw e;
     } finally {
       hasLoaded.value = true;
-      if (showLoader) {
+      if (request === latestRequest) {
+        clearTimeout(loaderTimeout);
         isLoading.value = false;
-        clearTimeout(timeoutId);
       }
     }
+
+    if (needsCalendar) {
+      await getShifts(false);
+    }
   };
+
+  const getShifts = (showLoader = true) => fetchShifts(showLoader, false);
 
   /**
    * Watch the date change and request shifts for the new dates
@@ -86,8 +140,20 @@ export default function(timezone: Ref<string>, canAdmin = false, initialDate?: D
       return;
     }
 
-    void getShifts();
+    void fetchShifts(true, calendarPeriod === periodFor(newDate));
   }, { flush: "post" });
+
+  /**
+   * Other people book while the page is open, so refresh when someone comes back to it.
+   */
+  useEventListener(document, "visibilitychange", () => {
+    if (document.visibilityState !== "visible" || !calendarLoadedAt || Date.now() - calendarLoadedAt < REFRESH_AFTER_MS) {
+      return;
+    }
+
+    // A failure has already been shown to the user, and the page still works with the data it has.
+    getShifts(false).catch(() => {});
+  });
 
   const emptyShiftsForTime = ref<EmptyShift[]>([]);
 
