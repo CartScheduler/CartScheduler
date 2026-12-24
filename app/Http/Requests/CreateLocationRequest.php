@@ -50,8 +50,8 @@ class CreateLocationRequest extends FormRequest
             'shifts.*.day_sunday' => ['boolean'],
             'shifts.*.start_time' => ['required', 'date_format:H:i:s'],
             'shifts.*.end_time' => ['required', 'date_format:H:i:s'],
-            'shifts.*.available_from' => ['nullable', 'date', 'before_or_equal:shifts.*.available_to'],
-            'shifts.*.available_to' => ['nullable', 'date', 'after_or_equal:shifts.*.available_from'],
+            'shifts.*.available_from' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:shifts.*.available_to'],
+            'shifts.*.available_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:shifts.*.available_from'],
             'shifts.*.is_enabled' => ['boolean'],
         ];
     }

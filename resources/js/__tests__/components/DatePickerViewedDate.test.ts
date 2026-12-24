@@ -7,7 +7,7 @@ import DatePicker from "@/Pages/Components/Dashboard/DatePicker.vue";
 import { primeVueOptions } from "@/primevue-options";
 import type { DateMark } from "@/types/types";
 
-const pageProps = vi.hoisted(() => ({ isUnrestricted: false }));
+const pageProps = vi.hoisted(() => ({ isUnrestricted: false, shiftAvailability: { timezone: "Australia/Melbourne" } }));
 
 vi.mock("@inertiajs/vue3", () => ({
   router: { on: vi.fn() },

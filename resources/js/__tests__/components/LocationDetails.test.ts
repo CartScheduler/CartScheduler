@@ -1,10 +1,14 @@
 import { render } from "@testing-library/vue";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { compileStyle } from "vue/compiler-sfc";
 import LocationDetails from "@/Pages/Components/Dashboard/LocationDetails.vue";
 import locationDetailsSource from "@/Pages/Components/Dashboard/LocationDetails.vue?raw";
 import type { Location, Shift } from "@/Composables/useLocationFilter";
 import type { AuthUser } from "@/types/laravel-request-helpers";
+
+vi.mock("@inertiajs/vue3", () => ({
+  usePage: () => ({ props: { shiftAvailability: { timezone: "Australia/Melbourne" } } }),
+}));
 
 /**
  * Scope id Vue would stamp on the component. v-html never receives it, so a

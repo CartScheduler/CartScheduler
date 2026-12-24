@@ -31,6 +31,8 @@ class MoveUserToNewShiftRequest extends FormRequest
      */
     public function validateInsideReservationLock(): void
     {
+        // The rules need a real date. A date with a time and an offset could fall on another day here.
+        $this->validate(['date' => ['date_format:Y-m-d']]);
         parent::validateResolved();
     }
 
@@ -71,7 +73,7 @@ class MoveUserToNewShiftRequest extends FormRequest
                 'int',
                 Rule::exists('locations', 'id')->where('is_enabled', true),
             ],
-            'date' => ['required', 'date'],
+            'date' => ['required', 'date_format:Y-m-d'],
             'shift_id' => [
                 'required',
                 'int',

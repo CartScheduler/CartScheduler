@@ -53,8 +53,8 @@ class UserVacationRequest extends FormRequest
                     fn () => Rule::exists('user_vacations', 'id')->where('user_id', $this->user()->id),
                 ),
             ],
-            'vacations.*.start_date' => ['required', 'date', 'before_or_equal:vacations.*.end_date'],
-            'vacations.*.end_date' => ['required', 'date', 'after_or_equal:vacations.*.start_date'],
+            'vacations.*.start_date' => ['required', 'date_format:Y-m-d', 'before_or_equal:vacations.*.end_date'],
+            'vacations.*.end_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:vacations.*.start_date'],
             'vacations.*.description' => ['nullable', 'string', 'max:255'],
             'deletedVacations.*.id' => [
                 'required',
