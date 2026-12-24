@@ -14,7 +14,7 @@ class GetAvailableUsersForShiftController extends Controller
     public function __invoke(Request $request, Shift $shift)
     {
         $request->validate([
-            'date' => ['required', 'date'],
+            'date' => ['required', 'date_format:Y-m-d'],
             'showAll' => ['nullable', 'boolean'],
             'showOnlyResponsibleBros' => ['nullable', 'boolean'],
             'hidePublishers' => ['nullable', 'boolean'],

@@ -1,8 +1,12 @@
 import { fireEvent, render, screen } from "@testing-library/vue";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import LocationPanel from "@/Pages/Components/Dashboard/LocationPanel.vue";
 import type { Location, Shift } from "@/Composables/useLocationFilter";
 import type { AuthUser } from "@/types/laravel-request-helpers";
+
+vi.mock("@inertiajs/vue3", () => ({
+  usePage: () => ({ props: { shiftAvailability: { timezone: "Australia/Melbourne" } } }),
+}));
 
 const shift = {
   id: 5,
