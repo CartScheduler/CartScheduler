@@ -80,15 +80,7 @@ class MoveUserToNewShiftRequest extends FormRequest
                     ->where(fn (Builder $query) => $query
                         ->where('is_enabled', true)
                         ->where('location_id', $this->request->getInt('location_id'))
-                        ->where(fn (Builder $query) => (match ($this->shiftDate()->dayOfWeekIso) {
-                            1 => $query->where('shifts.day_monday', true),
-                            2 => $query->where('shifts.day_tuesday', true),
-                            3 => $query->where('shifts.day_wednesday', true),
-                            4 => $query->where('shifts.day_thursday', true),
-                            5 => $query->where('shifts.day_friday', true),
-                            6 => $query->where('shifts.day_saturday', true),
-                            7 => $query->where('shifts.day_sunday', true),
-                        }))
+                        ->where(Shift::weekdayColumn($this->shiftDate()), true)
                     ),
             ],
             'old_shift_id' => [

@@ -19,23 +19,7 @@ class GetLocationsForShifts
             ->with([
                 'shifts' => fn (HasMany $query) => $query
                     ->where('shifts.is_enabled', true)
-                    ->where(fn (Builder $query) => $query
-                        ->whereNull('shifts.available_from')
-                        ->orWhere('shifts.available_from', '<=', $date)
-                    )
-                    ->where(fn (Builder $query) => $query
-                        ->whereNull('shifts.available_to')
-                        ->orWhere('shifts.available_to', '>=', $date)
-                    )
-                    ->whereRaw("CASE
-                                    WHEN DAYOFWEEK('$date') = 1 THEN shifts.day_sunday
-                                    WHEN DAYOFWEEK('$date') = 2 THEN shifts.day_monday
-                                    WHEN DAYOFWEEK('$date') = 3 THEN shifts.day_tuesday
-                                    WHEN DAYOFWEEK('$date') = 4 THEN shifts.day_wednesday
-                                    WHEN DAYOFWEEK('$date') = 5 THEN shifts.day_thursday
-                                    WHEN DAYOFWEEK('$date') = 6 THEN shifts.day_friday
-                                    WHEN DAYOFWEEK('$date') = 7 THEN shifts.day_saturday
-                                    END = 1")
+                    ->runningOn($date)
                     ->when(
                         // If the user is restricted, then...
                         value: $user?->is_restricted,

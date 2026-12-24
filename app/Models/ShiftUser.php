@@ -75,7 +75,8 @@ class ShiftUser extends Pivot
      * assignment is kept when an admin changes those, so it can still fall on a date the shift no longer runs.
      *
      * The conditions read `shifts` and `shift_user` by table name, so the query must already have the `shifts` table,
-     * joined or in a subquery on the shift such as `whereHas('shift', ...)`.
+     * joined or in a subquery on the shift such as `whereHas('shift', ...)`. When the date is known in PHP, use
+     * Shift::runningOn() instead.
      *
      * @template TQuery of Builder
      *
@@ -91,15 +92,8 @@ class ShiftUser extends Pivot
             ->where(fn (Builder $query) => $query
                 ->whereNull('shifts.available_to')
                 ->orWhereRaw('DATE(shifts.available_to) >= shift_user.shift_date'))
-            ->whereRaw('CASE DAYOFWEEK(shift_user.shift_date)
-                            WHEN 1 THEN shifts.day_sunday
-                            WHEN 2 THEN shifts.day_monday
-                            WHEN 3 THEN shifts.day_tuesday
-                            WHEN 4 THEN shifts.day_wednesday
-                            WHEN 5 THEN shifts.day_thursday
-                            WHEN 6 THEN shifts.day_friday
-                            WHEN 7 THEN shifts.day_saturday
-                        END = 1');
+            // DAYOFWEEK() is 1 for Sunday, and ELT() returns the column at that position.
+            ->whereRaw('ELT(DAYOFWEEK(shift_user.shift_date), shifts.day_sunday, shifts.day_monday, shifts.day_tuesday, shifts.day_wednesday, shifts.day_thursday, shifts.day_friday, shifts.day_saturday) = 1');
     }
 
     /**
