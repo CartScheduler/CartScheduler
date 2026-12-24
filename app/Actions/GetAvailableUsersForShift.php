@@ -39,7 +39,9 @@ class GetAvailableUsersForShift
                 query: DB::query()
                     ->select(['user_id'])
                     ->selectRaw('MAX(shift_date) as last_shift_date')
-                    ->selectRaw('MAX(shifts.start_time) as last_shift_start_time')
+                    // The time and location must use the same order, so that they come from the same shift as the date.
+                    // A MAX() of the time would return the latest time of day of any of the volunteer's shifts.
+                    ->selectRaw("SUBSTRING_INDEX(GROUP_CONCAT(shifts.start_time ORDER BY shift_date DESC, shifts.start_time DESC), ',', 1) as last_shift_start_time")
                     ->selectRaw("SUBSTRING_INDEX(GROUP_CONCAT(locations.name ORDER BY shift_date DESC, shifts.start_time DESC SEPARATOR '||'), '||', 1) as last_location_name")
                     ->from('shift_user')
                     ->join(table: 'shifts', first: fn (JoinClause $join) => $join
