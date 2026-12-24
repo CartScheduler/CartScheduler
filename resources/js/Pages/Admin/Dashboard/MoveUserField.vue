@@ -30,12 +30,11 @@ const shiftStart = computed(() => Temporal.PlainTime.from(props.shift.start_time
 const dayOfWeek = computed(() => sundayFirstIndex(props.date));
 const formattedDate = computed(() => props.date.toString());
 
-/** Whether the other shift's first 30 minutes fall within 45 minutes either side of this shift's start. */
-const startsNearby = (startTime: Temporal.PlainTime) => {
-  const minutesLater = shiftStart.value.until(startTime).total("minutes");
+/** The server refuses a move to a shift that starts further away than this: see ShiftOverlapsOtherShiftRule. */
+const MAX_MINUTES_APART = 30;
 
-  return minutesLater > -75 && minutesLater < 45;
-};
+const startsNearby = (startTime: Temporal.PlainTime) =>
+  Math.abs(shiftStart.value.until(startTime).total("minutes")) <= MAX_MINUTES_APART;
 
 const hasMatch = (shiftData:EmptyShift) => {
   return startsNearby(shiftData.startTime)
