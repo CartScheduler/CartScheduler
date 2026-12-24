@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\GetAvailableShiftsCount;
+use App\Enums\AssignmentSource;
 use App\Models\Location;
 use App\Models\Shift;
 use App\Models\ShiftUser;
@@ -19,7 +20,7 @@ const LOCATION_DEFAULTS = [
 ];
 
 beforeEach(function () {
-    $this->getAvailableShiftsCount = new GetAvailableShiftsCount;
+    $this->getAvailableShiftsCount = app(GetAvailableShiftsCount::class);
 });
 
 test('rostered volunteers are being calculated properly', function () {
@@ -171,6 +172,24 @@ test('only shifts on day of week have availability', function () {
     expect($result['2022-10-14']['has_availability'])->toBeTrue();
     expect($result['2022-10-15']['has_availability'])->toBeFalse();
     expect($result['2022-10-16']['has_availability'])->toBeFalse();
+});
+
+test('a shift with too many volunteers does not hide a free place on another shift', function () {
+    $location = buildLocationWithShiftsFromArray(['start_time' => '09:00:00', 'end_time' => '12:00:00'], ['start_time' => '12:00:00', 'end_time' => '15:00:00']);
+    $users = User::factory()->count(6)->enabled()->create();
+    $users->take(4)->each(fn (User $user) => $location->shifts[0]->attachUserOnDate($user, '2022-10-01', $user, AssignmentSource::Admin));
+    $users->skip(4)->each(fn (User $user) => $location->shifts[1]->attachUserOnDate($user, '2022-10-01', $user, AssignmentSource::Admin));
+
+    $day = $this->getAvailableShiftsCount->execute('2022-10-01', '2022-10-01')['2022-10-01'];
+
+    // 4 of 3 on the first shift and 2 of 3 on the second
+    expect($day->volunteer_count)->toBe(6)
+        ->and($day->max_allowed)->toBe(6)
+        ->and($day->has_availability)->toBeTrue();
+
+    $location->shifts[1]->attachUserOnDate($users[0], '2022-10-01', $users[0], AssignmentSource::Admin);
+
+    expect($this->getAvailableShiftsCount->execute('2022-10-01', '2022-10-01')['2022-10-01']->has_availability)->toBeFalse();
 });
 
 function buildLocationWithShiftsFromArray(array ...$shifts): Location
