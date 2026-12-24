@@ -52,7 +52,7 @@ class MoveUserToNewShiftController extends Controller
 
                 $user = User::find($userId);
                 $isAllowed = $this->validateVolunteerIsAllowedToBeRosteredAction->execute($location, $user,
-                    $newShift->users);
+                    $newShift->getUsersOnDate($date)->get());
                 if (is_string($isAllowed)) {
                     return ErrorApiResource::create($isAllowed, ErrorApiResource::CODE_BROTHER_REQUIRED, 422);
                 }
