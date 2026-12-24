@@ -507,3 +507,70 @@ test('toggle all user filters', function () {
         expect($remainingUsers->contains(fn (User $user) => $user->getKey() === $availableUser->getKey()))->toBeTrue();
     }
 });
+
+test('last shift details all come from the most recent shift', function () {
+    $user = User::factory()->enabled()->create();
+    $userWithoutShifts = User::factory()->enabled()->create();
+
+    $morningShift = Shift::factory()
+        ->everyDay9am()
+        ->for(Location::factory()->state(['name' => 'Morning Location']))
+        ->create();
+    $afternoonShift = Shift::factory()
+        ->everyDay9am()
+        ->for(Location::factory()->state(['name' => 'Afternoon Location']))
+        ->create(['start_time' => '15:00:00', 'end_time' => '18:00:00']);
+
+    // The older shift starts later in the day than the most recent one, so its time must not be paired with the newer date
+    ShiftUser::factory()
+        ->forEachSequence(
+            ['user_id' => $user->id, 'shift_id' => $afternoonShift->id, 'shift_date' => '2023-05-01'],
+            ['user_id' => $user->id, 'shift_id' => $morningShift->id, 'shift_date' => '2023-05-08'],
+        )
+        ->create();
+
+    $findUsers = fn () => $this->getAvailableUsersForShift->execute(
+        shift: $morningShift,
+        date: Carbon::parse('2023-05-15'),
+        showOnlyAvailable: false,
+        showOnlyResponsibleBros: false,
+        hidePublishers: false,
+        showOnlyElders: false,
+        showOnlyMinisterialServants: false,
+    )->keyBy('id');
+
+    $availableUsers = $findUsers();
+
+    expect($availableUsers)->toHaveCount(2)
+        ->and($availableUsers[$user->id])
+        ->last_shift_date->toBe('2023-05-08')
+        ->last_shift_start_time->toBe('09:00:00')
+        ->last_location_name->toBe('Morning Location')
+        ->and($availableUsers[$userWithoutShifts->id])
+        ->last_shift_date->toBeNull()
+        ->last_shift_start_time->toBeNull()
+        ->last_location_name->toBeNull();
+
+    // With two shifts on the most recent date, the one that starts later is the last shift
+    ShiftUser::factory()->create([
+        'user_id' => $user->id, 'shift_id' => $afternoonShift->id, 'shift_date' => '2023-05-08',
+    ]);
+
+    $availableUsers = $findUsers();
+
+    expect($availableUsers)->toHaveCount(2)
+        ->and($availableUsers[$user->id])
+        ->last_shift_date->toBe('2023-05-08')
+        ->last_shift_start_time->toBe('15:00:00')
+        ->last_location_name->toBe('Afternoon Location');
+
+    // Upcoming shifts count too: the last shift is the most recently rostered one, even if it is after the viewed date
+    ShiftUser::factory()->create([
+        'user_id' => $user->id, 'shift_id' => $morningShift->id, 'shift_date' => '2023-06-01',
+    ]);
+
+    expect($findUsers()[$user->id])
+        ->last_shift_date->toBe('2023-06-01')
+        ->last_shift_start_time->toBe('09:00:00')
+        ->last_location_name->toBe('Morning Location');
+});
