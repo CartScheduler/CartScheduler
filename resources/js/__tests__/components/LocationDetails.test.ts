@@ -1,4 +1,5 @@
 import { render } from "@testing-library/vue";
+import { Temporal } from "temporal-polyfill";
 import { describe, expect, it, vi } from "vitest";
 import { compileStyle } from "vue/compiler-sfc";
 import LocationDetails from "@/Pages/Components/Dashboard/LocationDetails.vue";
@@ -65,7 +66,7 @@ const renderDetails = (description: string) => render(LocationDetails, {
   props: {
     location: makeLocation(description),
     isRestricted: false,
-    date: new Date("2025-09-15T09:00:00"),
+    date: Temporal.PlainDate.from("2025-09-15"),
     user,
   },
   global: {

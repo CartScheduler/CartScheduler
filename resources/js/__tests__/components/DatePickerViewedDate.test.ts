@@ -1,6 +1,7 @@
 import { render } from "@testing-library/vue";
 import PrimeVue from "primevue/config";
 import PDatePicker from "primevue/datepicker";
+import { Temporal } from "temporal-polyfill";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ComponentSpinner from "@/Components/ComponentSpinner.vue";
 import DatePicker from "@/Pages/Components/Dashboard/DatePicker.vue";
@@ -16,7 +17,7 @@ vi.mock("@inertiajs/vue3", () => ({
 
 beforeEach(() => {
   pageProps.isUnrestricted = false;
-  vi.useFakeTimers({ now: new Date("2026-12-20T10:00:00"), toFake: ["Date"] });
+  vi.useFakeTimers({ now: new Date("2026-12-20T10:00:00+11:00"), toFake: ["Date"] });
   // The picker listens for a screen-size query, and jsdom has no matchMedia.
   vi.stubGlobal("matchMedia", () => ({
     matches: false,
@@ -30,11 +31,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const markOn = (iso: string) => ({ date: new Date(`${iso}T12:00:00`), locations: [] }) as unknown as DateMark;
+const markOn = (iso: string) => ({ date: Temporal.PlainDate.from(iso), locations: [] }) as unknown as DateMark;
 
 /** The real picker, because which days it fills in is the subject. */
 const renderPicker = (date: string, shiftMarkers: DateMark[] = []) => render(DatePicker, {
-  props: { date: new Date(`${date}T12:00:00`), shiftMarkers },
+  props: { date: Temporal.PlainDate.from(date), shiftMarkers },
   global: {
     plugins: [[PrimeVue, primeVueOptions()]],
     components: { ComponentSpinner, PDatePicker },
@@ -74,7 +75,7 @@ describe("the day being viewed", () => {
   it("moves with the user to another month", async () => {
     const { container, rerender } = renderPicker("2026-12-20");
 
-    await rerender({ date: new Date("2027-01-01T12:00:00") });
+    await rerender({ date: Temporal.PlainDate.from("2027-01-01") });
 
     expect(outlinedDays(container)).toEqual(["1"]);
   });

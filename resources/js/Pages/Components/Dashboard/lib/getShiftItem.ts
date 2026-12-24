@@ -1,8 +1,8 @@
-import { format, formatISO, set } from "date-fns";
-import type { TwentyFourHourTime } from "@/types/types";
+import { formatTime } from "@/Utils/dates";
+import type { Temporal } from "temporal-polyfill";
 
 export type ShiftItem = {
-  date: Date;
+  date: Temporal.PlainDate;
   formattedDate: string;
   startTime: string;
   endTime: string;
@@ -10,39 +10,13 @@ export type ShiftItem = {
   locationId: number;
 };
 
-export default function(shift: App.Data.UserShiftData, currentDate: Date): ShiftItem {
-  const [hours, minutes, seconds] = tupleTime(shift.start_time);
-
-  const modifiedDate = set(currentDate, {
-    hours,
-    minutes,
-    seconds,
-    milliseconds: 0,
-  });
-
-  const [endHours, endMinutes, endSeconds] = tupleTime(shift.end_time);
-  const endDate = set(modifiedDate, {
-    hours: endHours,
-    minutes: endMinutes,
-    seconds: endSeconds,
-    milliseconds: 0,
-  });
-
+export default function(shift: App.Data.UserShiftData, date: Temporal.PlainDate): ShiftItem {
   return {
-    date: modifiedDate,
-    formattedDate: formatISO(modifiedDate, { representation: "date" }),
-    startTime: format(modifiedDate, "h:mm a"),
-    endTime: format(endDate, "h:mm a"),
+    date,
+    formattedDate: date.toString(),
+    startTime: formatTime(shift.start_time),
+    endTime: formatTime(shift.end_time),
     location: shift.location_name,
     locationId: shift.location_id,
   } satisfies ShiftItem;
 }
-
-const tupleTime = (time: TwentyFourHourTime): [number, number, number] => {
-  const [hours, minutes, seconds] = time.split(":");
-
-  if (!hours || !minutes || !seconds || Number.isNaN(hours) || Number.isNaN(minutes) || Number.isNaN(seconds)) {
-    throw new Error(`Unexpected Error! Invalid time format: '${time}'`);
-  }
-  return [parseInt(hours), parseInt(minutes), parseInt(seconds)];
-};

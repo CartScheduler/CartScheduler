@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { usePage } from "@inertiajs/vue3";
 import { breakpointsTailwind, useBreakpoints, useEventListener, useResizeObserver } from "@vueuse/core";
-import { isSameDay } from "date-fns";
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from "vue";
 import useLocationFilter from "@/Composables/useLocationFilter";
 import useViewCarousel from "@/Composables/useViewCarousel";
@@ -92,7 +91,7 @@ const isRestricted = computed(() => !page.props.isUnrestricted);
  * "still fetching" (spinner) from "genuinely unavailable" (fallback message)
  * in the shift detail views.
  */
-const isShiftDataResolved = computed(() => isSameDay(loadedDate.value, date.value));
+const isShiftDataResolved = computed(() => loadedDate.value.equals(date.value));
 
 const breakpoints = useBreakpoints(breakpointsTailwind);
 const isNotMobile = breakpoints.greaterOrEqual("sm");

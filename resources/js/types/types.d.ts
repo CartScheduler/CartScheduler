@@ -1,5 +1,6 @@
 import type { Location, Shift } from "@/Composables/useLocationFilter";
 import type { FormDataConvertible, Form as PrecognitiveForm } from "laravel-precognition-vue-inertia/dist/types";
+import type { Temporal } from "temporal-polyfill";
 
 type Digit = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9";
 type NonZeroDigit = Exclude<Digit, "0">;
@@ -30,7 +31,7 @@ export type LaravelValidationResponse = {
 export type CssClass = string | Record<string, boolean> | Array<CssClass>;
 
 export type DateMark = {
-  date: Date;
+  date: Temporal.PlainDate;
   type: "line";
   color: "#0E9F6E";
   locations: number[];

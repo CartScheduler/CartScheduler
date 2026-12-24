@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { parseISO, addDays, formatISO  } from "date-fns";
-import { computed, watch, ref, useId } from "vue";
-import useSiteToday from "@/Composables/useSiteToday";
+import { computed, watch, shallowRef, useId } from "vue";
+import useSiteClock from "@/Composables/useSiteClock";
 import JetInputError from "@/Jetstream/InputError.vue";
 import JetLabel from "@/Jetstream/Label.vue";
+import { parsePlainDate } from "@/Utils/dates";
+import { fromPickerDate, toPickerDate } from "@/Utils/pickerDate";
+import type { Temporal } from "temporal-polyfill";
 
 const props = withDefaults(defineProps<{
   // `exactOptionalPropertyTypes` treats an absent prop and one holding
@@ -28,51 +30,50 @@ const emit = defineEmits([
   "update:endDate",
 ]);
 
-const formatForIso = (date: Date) => formatISO(date, { representation: "date" });
 const fieldFormat = "D d M yy";
+const { siteToday } = useSiteClock();
 
-const start = ref();
-const end = ref();
+const start = shallowRef<Temporal.PlainDate>();
+const end = shallowRef<Temporal.PlainDate>();
 
 watch(() => props.startDate, (value) => {
-  if (value) {
-    start.value = parseISO(value);
-  }
+  start.value = parsePlainDate(value) ?? start.value;
 }, { immediate: true });
 
 watch(() => props.endDate, (value) => {
-  if (value) {
-    end.value = parseISO(value);
-  }
+  end.value = parsePlainDate(value) ?? end.value;
 }, { immediate: true });
 
-watch(start, (value) => {
-  if (value) {
-    emit("update:startDate", formatForIso(value));
-  }
+/** The dates as PrimeVue's pickers need them. */
+const pickerStart = computed({
+  get: () => start.value && toPickerDate(start.value),
+  set: (value) => {
+    if (value) {
+      start.value = fromPickerDate(value);
+      emit("update:startDate", start.value.toString());
+    }
+  },
 });
 
-watch(end, (value) => {
-  if (value) {
-    emit("update:endDate", formatForIso(value));
-  }
+const pickerEnd = computed({
+  get: () => end.value && toPickerDate(end.value),
+  set: (value) => {
+    if (value) {
+      end.value = fromPickerDate(value);
+      emit("update:endDate", end.value.toString());
+    }
+  },
 });
 
-const siteToday = useSiteToday();
-
-const startMinDate = computed(() => props.allowPastDates ? undefined : siteToday());
+const startMinDate = computed(() => props.allowPastDates ? undefined : toPickerDate(siteToday()));
 
 const endMinDate = computed(() => {
   if (start.value) {
-    return props.allowSameDayEnd ? start.value : addDays(start.value, 1);
+    return toPickerDate(props.allowSameDayEnd ? start.value : start.value.add({ days: 1 }));
   }
 
-  return props.allowPastDates ? undefined : addDays(siteToday(), 1);
+  return props.allowPastDates ? undefined : toPickerDate(siteToday().add({ days: 1 }));
 });
-
-const maxDate = computed(() => end.value
-  ? end.value
-  : undefined);
 
 const id = useId();
 </script>
@@ -83,9 +84,9 @@ const id = useId();
       <JetLabel :for="`${id}-start`" class="font-bold text-center" :has-error="!!startError" value="From"/>
 
       <PDatePicker :input-id="`${id}-start`"
-                   v-model="start"
+                   v-model="pickerStart"
                    :minDate="startMinDate"
-                   :maxDate
+                   :maxDate="pickerEnd"
                    :dateFormat="fieldFormat"
                    input-class="w-full"/>
       <JetInputError :message="startError" />
@@ -94,7 +95,7 @@ const id = useId();
       <JetLabel :for="`${id}-end`" class="font-bold" :has-error="!!endError" value="To"/>
 
       <PDatePicker :input-id="`${id}-end`"
-                   v-model="end"
+                   v-model="pickerEnd"
                    :minDate="endMinDate"
                    :dateFormat="fieldFormat"
                    input-class="w-full"/>

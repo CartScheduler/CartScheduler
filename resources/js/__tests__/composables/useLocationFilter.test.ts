@@ -1,5 +1,5 @@
 import axios from "axios";
-import { isSameDay } from "date-fns";
+import { Temporal } from "temporal-polyfill";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as vue from "vue";
 import { nextTick, ref } from "vue";
@@ -42,14 +42,11 @@ describe("useLocationFilter", () => {
   });
 
   it("should return the correct date", async () => {
-    const comparison = new Date("2025-09-15");
-    vi.setSystemTime(comparison);
+    vi.setSystemTime(new Date("2025-09-15"));
 
     const { date } = useLocationFilter(timezone, false);
 
-    expect(date.value.getFullYear()).toEqual(comparison.getFullYear());
-    expect(date.value.getMonth()).toEqual(comparison.getMonth());
-    expect(date.value.getDate()).toEqual(comparison.getDate());
+    expect(date.value.toString()).toBe("2025-09-15");
   });
 
   it("should get empty shifts for time", async () => {
@@ -126,7 +123,7 @@ describe("useLocationFilter", () => {
     await getShifts();
     expect(axios.get).toBeCalledTimes(1);
 
-    date.value = new Date("2025-09-20");
+    date.value = Temporal.PlainDate.from("2025-09-20");
     await nextTick();
     expect(axios.get).toBeCalledTimes(2);
   });
@@ -169,7 +166,7 @@ describe("useLocationFilter", () => {
     await getShifts();
     expect(axios.get).toBeCalledTimes(1);
 
-    date.value = new Date("2025-09-15");
+    date.value = Temporal.PlainDate.from("2025-09-15");
     await nextTick();
     expect(axios.get).toBeCalledTimes(1);
     expect(spy).toBeCalledTimes(1);
@@ -208,15 +205,15 @@ describe("useLocationFilter", () => {
     const { date, loadedDate, getShifts } = useLocationFilter(timezone);
 
     // Initialised to the initial date, so same-day lookups resolve immediately.
-    expect(isSameDay(loadedDate.value, date.value)).toBe(true);
+    expect(loadedDate.value.equals(date.value)).toBe(true);
 
     // A date change alone must NOT move loadedDate — that gap is what the
     // detail views read as "still fetching".
-    date.value = new Date("2025-09-20T12:00:00");
-    expect(isSameDay(loadedDate.value, date.value)).toBe(false);
+    date.value = Temporal.PlainDate.from("2025-09-20");
+    expect(loadedDate.value.equals(date.value)).toBe(false);
 
     await getShifts();
-    expect(isSameDay(loadedDate.value, date.value)).toBe(true);
+    expect(loadedDate.value.equals(date.value)).toBe(true);
   });
 
   it("has loaded once the first request finishes, even without any locations", async () => {
@@ -246,11 +243,11 @@ describe("useLocationFilter", () => {
     vi.mocked(vue.watch).mockImplementationOnce((() => () => {}) as never);
     const { date, loadedDate, getShifts } = useLocationFilter(timezone);
 
-    date.value = new Date("2025-09-20T12:00:00");
+    date.value = Temporal.PlainDate.from("2025-09-20");
     vi.mocked(axios.get).mockRejectedValueOnce(new Error("network down"));
 
     await expect(getShifts()).rejects.toThrow("network down");
-    expect(isSameDay(loadedDate.value, date.value)).toBe(false);
+    expect(loadedDate.value.equals(date.value)).toBe(false);
   });
 
   it("shows no free places on a shift with too many volunteers", async () => {

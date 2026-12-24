@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { format, parse } from "date-fns";
 import { Menu as VMenu } from "floating-vue";
+import { Temporal } from "temporal-polyfill";
 import { computed, inject, ref, watchEffect } from "vue";
 import QuestionCircle from "@/Components/Icons/QuestionCircle.vue";
 import WarningBadge from "@/Components/WarningBadge.vue";
@@ -8,6 +8,7 @@ import { numberOfWeeks } from "@/Composables/useAvailabilityActions";
 import useToast from "@/Composables/useToast";
 import FilledShiftsIndicator from "@/Pages/Admin/Dashboard/FilledShiftsIndicator.vue";
 import { useGlobalState } from "@/store";
+import { formatTime, shortMonthName, weekdayName } from "@/Utils/dates";
 import { EnableUserAvailability } from "@/Utils/provide-inject-keys";
 import { requestFailureMessage } from "@/Utils/requestFailure";
 import type { Location, Shift } from "@/Composables/useLocationFilter";
@@ -21,7 +22,7 @@ const props = withDefaults(defineProps<{
   // Both come from the modal's own selection, which starts empty.
   shift: Shift | undefined;
   location: Location | undefined;
-  date: Date;
+  date: Temporal.PlainDate;
   isVisible?: boolean;
   textFilter?: string;
   mainFilters: {
@@ -45,7 +46,7 @@ const columnFilters = computed(() => state.value["columnFilters"]);
 const enableUserAvailability = inject(EnableUserAvailability);
 const volunteers = ref<App.Data.ExtendedUserData[]>([]);
 
-const shiftDayKey = computed(() => format(props.date, "EEEE").toLowerCase());
+const shiftDayKey = computed(() => weekdayName(props.date).toLowerCase());
 
 const tableHeaders = computed(() => {
   const headers = [
@@ -245,10 +246,10 @@ const formatShiftDate = (shiftDate: string | null, shiftTime: string | null) => 
   if (!shiftDate) {
     return "Never";
   }
-  if (!shiftTime) {
-    return format(parse(shiftDate, "yyyy-MM-dd", new Date()), "MMM d, yyyy");
-  }
-  return format(parse(`${shiftDate} ${shiftTime}`, "yyyy-MM-dd HH:mm:ss", new Date()), "MMM d, yyyy, h:mma");
+  const date = Temporal.PlainDate.from(shiftDate);
+  const day = `${shortMonthName(date)} ${date.day}, ${date.year}`;
+
+  return shiftTime ? `${day}, ${formatTime(shiftTime).replace(" ", "")}` : day;
 };
 
 const toast = useToast();
@@ -260,7 +261,7 @@ watchEffect(async () => {
   try {
     const response = await axios.get<App.Data.ExtendedUserData[]>(route("admin.available-users-for-shift", props.shift.id), {
       params: {
-        date: format(props.date, "yyyy-MM-dd"),
+        date: props.date.toString(),
         showAll: props.mainFilters.doShowFilteredVolunteers ? 0 : 1,
         showOnlyResponsibleBros: props.mainFilters.doShowOnlyResponsibleBros ? 1 : 0,
         hidePublishers: props.mainFilters.doHidePublishers ? 1 : 0,

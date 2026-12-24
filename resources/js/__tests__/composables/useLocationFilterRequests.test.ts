@@ -1,4 +1,5 @@
 import axios from "axios";
+import { Temporal } from "temporal-polyfill";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { effectScope, nextTick, ref } from "vue";
 import useLocationFilter from "@/Composables/useLocationFilter";
@@ -66,7 +67,7 @@ describe("useLocationFilter requests", () => {
 
   const setup = (canAdmin = false) => scope.run(() => useLocationFilter(timezone, canAdmin))!;
   const pick = async (filter: ReturnType<typeof setup>, date: string) => {
-    filter.date.value = new Date(`${date}T12:00:00`);
+    filter.date.value = Temporal.PlainDate.from(date);
     await settle();
   };
   const returnToPage = async () => {
@@ -76,7 +77,7 @@ describe("useLocationFilter requests", () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date("2025-09-15T12:00:00"));
+    vi.setSystemTime(new Date("2025-09-15T12:00:00+10:00"));
     get.mockReset();
     scope = effectScope();
   });
@@ -156,7 +157,7 @@ describe("useLocationFilter requests", () => {
     await settle();
 
     expect(filter.locations.value.map((l) => l.id)).toEqual([3]);
-    expect(filter.loadedDate.value.getDate()).toBe(17);
+    expect(filter.loadedDate.value.day).toBe(17);
   });
 
   it("still uses the calendar from a slow response, but not its locations", async () => {
@@ -215,7 +216,7 @@ describe("useLocationFilter requests", () => {
 
     expect(get).toHaveBeenCalledTimes(3);
     expect(get).toHaveBeenLastCalledWith("shifts/2025-09-16", undefined);
-    expect(filter.maxReservationDate.value?.getMonth()).toBe(10);
+    expect(filter.maxReservationDate.value?.month).toBe(11);
   });
 
   it("refreshes when someone comes back to the page after a minute", async () => {

@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { Link, router } from "@inertiajs/vue3";
 import { watchDebounced } from "@vueuse/core";
-import { format, parseISO } from "date-fns";
 import PDatePicker from "primevue/datepicker";
 import PSelect from "primevue/select";
 import { computed, reactive, ref } from "vue";
 import FailedBadge from "@/Components/FailedBadge.vue";
+import useSiteClock from "@/Composables/useSiteClock";
 import JetLabel from "@/Jetstream/Label.vue";
+import { parsePlainDate } from "@/Utils/dates";
 import notificationStatusTone, { statusToneTextClass } from "@/Utils/notificationStatusTone";
+import { fromPickerDate, toPickerDate } from "@/Utils/pickerDate";
 
 type Option = { value: string; label: string };
 type Filters = {
@@ -96,9 +98,13 @@ const pickerDateFormat = "D d M yy";
  * Picking or clearing a date replaces a quick period such as "Last 24 hours".
  */
 const dateFilter = (key: "from" | "to") => computed<Date | null>({
-  get: () => filters[key] ? parseISO(filters[key]) : null,
+  get: () => {
+    const date = parsePlainDate(filters[key]);
+
+    return date ? toPickerDate(date) : null;
+  },
   set: (date) => {
-    filters[key] = date ? format(date, "yyyy-MM-dd") : null;
+    filters[key] = date ? fromPickerDate(date).toString() : null;
     filters.period = null;
     applyFilters();
   },
@@ -107,7 +113,8 @@ const dateFilter = (key: "from" | "to") => computed<Date | null>({
 const fromDate = dateFilter("from");
 const toDate = dateFilter("to");
 
-const formatDate = (value: string | null | undefined) => (value ? format(parseISO(value), "d MMM yyyy, h:mm a") : "—");
+const { siteToday, formatMoment } = useSiteClock();
+const formatDate = (value: string | null | undefined) => (value ? formatMoment(value) : "—");
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
@@ -216,6 +223,7 @@ const resend = (log: App.Data.NotificationLogData) => {
         <div>
           <JetLabel for="notification-from" value="From" />
           <PDatePicker v-model="fromDate"
+                       @today-click="fromDate = toPickerDate(siteToday())"
                        input-id="notification-from"
                        :max-date="toDate ?? undefined"
                        :date-format="pickerDateFormat"
@@ -226,6 +234,7 @@ const resend = (log: App.Data.NotificationLogData) => {
         <div>
           <JetLabel for="notification-to" value="To" />
           <PDatePicker v-model="toDate"
+                       @today-click="toDate = toPickerDate(siteToday())"
                        input-id="notification-to"
                        :min-date="fromDate ?? undefined"
                        :date-format="pickerDateFormat"

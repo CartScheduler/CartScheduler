@@ -1,22 +1,9 @@
 <script setup lang="ts">
 import { usePage } from "@inertiajs/vue3";
-import {
-  addDays,
-  addMonths,
-  eachDayOfInterval,
-  endOfMonth,
-  isAfter,
-  isBefore,
-  isSameDay,
-  parseISO,
-  set,
-  startOfDay,
-  startOfMonth,
-  subDays,
-  subMonths,
-} from "date-fns";
+import { Temporal } from "temporal-polyfill";
 import { computed, nextTick, useTemplateRef } from "vue";
-import useSiteToday from "@/Composables/useSiteToday";
+import useSiteClock from "@/Composables/useSiteClock";
+import { fromPickerDate, toPickerDate } from "@/Utils/pickerDate";
 import type { DatePickerDateSlotOptions, DatePickerMonthChangeEvent } from "primevue";
 import type { DateMark } from "@/types/types";
 
@@ -33,8 +20,8 @@ const {
   canViewHistorical = false,
   isReady = true,
 } = defineProps<{
-  date: Date;
-  maxDate?: Date | undefined;
+  date: Temporal.PlainDate;
+  maxDate?: Temporal.PlainDate | undefined;
   shiftMarkers?: DateMark[];
   markerDates?: App.Data.AvailableShiftsData["shifts"] | undefined;
   freeShifts?: App.Data.AvailableShiftsData["freeShifts"] | undefined;
@@ -51,45 +38,37 @@ const {
 }>();
 
 const emit = defineEmits<{
-  "update:date": [Date];
+  "update:date": [Temporal.PlainDate];
 }>();
 
+/** The date as PrimeVue's picker needs it. */
 const selectedDate = computed({
-  get: () => set(date, { hours: 12, minutes: 0, seconds: 0, milliseconds: 0 }),
-  // set the date at midday to be safe...
-  set: (value) => emit("update:date", set(value, { hours: 12, minutes: 0, seconds: 0, milliseconds: 0 })),
+  get: () => toPickerDate(date),
+  set: (value) => emit("update:date", fromPickerDate(value)),
 });
 
 const page = usePage();
 
 const isRestricted = computed(() => !page.props.isUnrestricted);
 
-const today = useSiteToday()();
+const today = useSiteClock().siteToday();
 const notBefore = canViewHistorical
-  ? startOfDay(startOfMonth(subMonths(today, 6)))
-  : startOfDay(today);
+  ? today.subtract({ months: 6 }).with({ day: 1 })
+  : today;
+
+const endOfMonth = (day: Temporal.PlainDate) => day.with({ day: day.daysInMonth });
 
 // Note, this is computed because maxDate is a reactive value whereas notAfter has no need for reactivity
 const notAfter = computed(() =>
   canViewHistorical
-    ? endOfMonth(addMonths(notBefore, 12))
+    ? endOfMonth(notBefore.add({ months: 12 }))
     : maxDate);
 
-const highlights = computed(() => {
-  const highlighted: Date[] = [];
-  if (!freeShifts) return highlighted;
+const pickerNotBefore = toPickerDate(notBefore);
+const pickerNotAfter = computed(() => notAfter.value && toPickerDate(notAfter.value));
 
-  for (const key in freeShifts) {
-    if (!Object.hasOwn(freeShifts, key)) {
-      continue;
-    }
-    if (!freeShifts[key]?.has_availability) {
-      continue;
-    }
-    highlighted.push(parseISO(key));
-  }
-  return highlighted;
-});
+/** The dates with the user's own shifts, as Y-m-d. */
+const markedDates = computed(() => new Set(shiftMarkers.map((marker) => marker.date.toString())));
 
 /** The most days of a neighbouring month that can share a week with the month on show. */
 const MAX_NEIGHBOURING_DAYS = 6;
@@ -103,23 +82,18 @@ const restrictedDates = computed(() => {
     return undefined;
   }
 
-  let paddedDates: Date[] | null = eachDayOfInterval({
-    start: subDays(startOfMonth(selectedDate.value), MAX_NEIGHBOURING_DAYS),
-    end: addDays(endOfMonth(selectedDate.value), MAX_NEIGHBOURING_DAYS),
-  });
-
+  const lastDate = endOfMonth(date).add({ days: MAX_NEIGHBOURING_DAYS });
   const restricted: Date[] = [];
 
-  for (const date of paddedDates) {
-    // Whole date, not day-of-month. Comparing `getDate()` alone let a marker on
-    // the 5th of any month leave the 5th of every other month selectable for a
-    // restricted user — `hasMarker` below already compares all three parts.
-    if (!shiftMarkers.some((m) => isSameDay(m.date, date))) {
-      restricted.push(date);
+  for (
+    let day = date.with({ day: 1 }).subtract({ days: MAX_NEIGHBOURING_DAYS });
+    Temporal.PlainDate.compare(day, lastDate) <= 0;
+    day = day.add({ days: 1 })
+  ) {
+    if (!markedDates.value.has(day.toString())) {
+      restricted.push(toPickerDate(day));
     }
   }
-
-  paddedDates = null;
 
   return restricted;
 });
@@ -134,13 +108,13 @@ const datePicker = useTemplateRef<{ currentMonth: number; currentYear: number }>
  * before refreshing `rawValue`). That causes the calendar to snap back to the previous
  * month after navigation. Re-assert the view on the next tick, once the model has settled.
  */
-const syncView = (date: Date) => {
+const syncView = (viewedDate: Temporal.PlainDate) => {
   void nextTick(() => {
     if (!datePicker.value) {
       return;
     }
-    datePicker.value.currentMonth = date.getMonth();
-    datePicker.value.currentYear = date.getFullYear();
+    datePicker.value.currentMonth = viewedDate.month - 1;
+    datePicker.value.currentYear = viewedDate.year;
   });
 };
 
@@ -151,75 +125,42 @@ const syncView = (date: Date) => {
  * rather than carrying the previously selected day across months.
  */
 const updateMonthYear = ({ month, year }: DatePickerMonthChangeEvent) => {
-  // PrimeVue DatePickerMonthChangeEvent `month` event is 1 indexed (1 = January) instead of JS 0 indexed (0 = January)
-  month--;
+  // Here PrimeVue counts months from 1, as Temporal does. In the date slot below it counts them from 0.
+  const firstOfMonth = Temporal.PlainDate.from({ year, month, day: 1 });
 
-  const currentDate = selectedDate.value;
-  const goingForward = year > currentDate.getFullYear()
-    || (year === currentDate.getFullYear() && month > currentDate.getMonth());
-
-  // Forward -> first day of the new month; back -> last day of the new month
-  // (day 0 of the following month resolves to the last day of the target month).
-  let newDate = goingForward
-    ? new Date(year, month, 1, 12)
-    : new Date(year, month + 1, 0, 12);
+  let newDate = Temporal.PlainDate.compare(firstOfMonth, date) > 0 ? firstOfMonth : endOfMonth(firstOfMonth);
 
   // Keep the selection within the allowed range.
-  if (isBefore(newDate, notBefore)) {
+  if (Temporal.PlainDate.compare(newDate, notBefore) < 0) {
     newDate = notBefore;
-  } else if (notAfter.value && isAfter(newDate, notAfter.value)) {
+  } else if (notAfter.value && Temporal.PlainDate.compare(newDate, notAfter.value) > 0) {
     newDate = notAfter.value;
   }
 
-  selectedDate.value = newDate;
+  emit("update:date", newDate);
   syncView(newDate);
 };
 
-// Function to check if a date is highlighted (has free shifts)
-const isDateHighlighted = (date: DatePickerDateSlotOptions) => {
-  if (!freeShifts || !highlights.value.length) return false;
+const slotDate = ({ year, month, day }: DatePickerDateSlotOptions) =>
+  Temporal.PlainDate.from({ year, month: month + 1, day });
 
-  const dateObj = new Date(date.year, date.month, date.day);
+const hasFreeShifts = (day: DatePickerDateSlotOptions) => !!freeShifts?.[slotDate(day).toString()]?.has_availability;
 
-  return highlights.value.some((d) =>
-    d.getDate() === dateObj.getDate() &&
-    d.getMonth() === dateObj.getMonth() &&
-    d.getFullYear() === dateObj.getFullYear());
-};
-
-// Function to check if a date has a marker (user's shifts)
-const hasMarker = (date: DatePickerDateSlotOptions) => {
-  if (!shiftMarkers.length) return false;
-
-  const dateObj = new Date(date.year, date.month, date.day);
-
-  return shiftMarkers.some((m) =>
-    m.date.getDate() === dateObj.getDate() &&
-    m.date.getMonth() === dateObj.getMonth() &&
-    m.date.getFullYear() === dateObj.getFullYear());
-};
+/** Whether the user has a shift on the date. */
+const hasMarker = (day: DatePickerDateSlotOptions) => markedDates.value.has(slotDate(day).toString());
 
 /**
  * PrimeVue only fills in the selected day when it can be picked. A restricted user is often on a day they
  * cannot pick (today, or the first or last of a month they moved to), so that day gets an outline instead.
  */
-const isViewedButDisabled = (date: DatePickerDateSlotOptions) =>
-  !date.selectable && isSameDay(new Date(date.year, date.month, date.day), selectedDate.value);
+const isViewedButDisabled = (day: DatePickerDateSlotOptions) => !day.selectable && slotDate(day).equals(date);
 
-const canGoBack = computed(() => isAfter(
-  set(selectedDate.value, { date: 1, hours: 12, minutes: 0, seconds: 0, milliseconds: 0 }),
-  set(notBefore, { date: 1, hours: 12, minutes: 0, seconds: 0, milliseconds: 0 }),
-));
+const compareMonths = (one: Temporal.PlainDate, two: Temporal.PlainDate) =>
+  Temporal.PlainYearMonth.compare(one.toPlainYearMonth(), two.toPlainYearMonth());
 
-const canGoForward = computed(() => {
-  if (!notAfter.value) {
-    return true;
-  }
-  return isBefore(
-    set(selectedDate.value, { date: 1, hours: 12, minutes: 0, seconds: 0, milliseconds: 0 }),
-    set(notAfter.value, { date: 1, hours: 12, minutes: 0, seconds: 0, milliseconds: 0 }),
-  );
-});
+const canGoBack = computed(() => compareMonths(date, notBefore) > 0);
+
+const canGoForward = computed(() => !notAfter.value || compareMonths(date, notAfter.value) < 0);
 </script>
 
 <template>
@@ -241,8 +182,8 @@ const canGoForward = computed(() => {
                    v-model="selectedDate"
                    inline
                    selectOtherMonths
-                   :minDate="notBefore"
-                   :maxDate="notAfter"
+                   :minDate="pickerNotBefore"
+                   :maxDate="pickerNotAfter"
                    :disabled="false"
                    :showIcon="false"
                    :showButtonBar="false"
@@ -269,7 +210,7 @@ const canGoForward = computed(() => {
         <template #date="{ date }">
           <span class="formatted-date"
                 :class="{
-                  'highlighted-date': isDateHighlighted(date),
+                  'highlighted-date': hasFreeShifts(date),
                   'marker-date': hasMarker(date),
                   'viewed-date': isViewedButDisabled(date),
                 }">

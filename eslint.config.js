@@ -178,6 +178,17 @@ export default defineConfigWithVueTs([
     },
   },
   {
+    name: "dates",
+    files: ["./resources/js/**/*.{ts,vue}"],
+    ignores: ["./resources/js/__tests__/**", "./resources/js/Utils/pickerDate.ts"],
+    rules: {
+      "no-restricted-syntax": ["error", {
+        selector: "NewExpression[callee.name='Date'], MemberExpression[object.name='Date']",
+        message: "Use Temporal. Date reads a plain date as a moment, and follows the device's time zone. For PrimeVue, use Utils/pickerDate.ts.",
+      }],
+    },
+  },
+  {
     name: "eslint-ts-testing",
     ...baseTsConfig,
     files: ["./resources/js/__tests__/**/*.test.{ts,js}"],

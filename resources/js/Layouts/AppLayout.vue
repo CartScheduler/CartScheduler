@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import Bugsnag from "@bugsnag/js";
 import { usePage } from "@inertiajs/vue3";
-import { differenceInDays } from "date-fns";
 import { computed, onMounted, provide, ref, watch } from "vue";
 import ObtrusiveNotification from "@/Components/ObtrusiveNotification.vue";
 import useCurrentPageInfo from "@/Composables/useCurrentPageInfo";
 import { useDarkMode } from "@/Composables/useDarkMode.js";
 import AppToasts from "@/Layouts/Components/AppToasts.vue";
 import { useGlobalState } from "@/store";
+import { hoursSince } from "@/Utils/dates";
 import { EnableUserAvailability } from "@/Utils/provide-inject-keys.js"; // TODO AFTER REMOVING FLOATING-VUE, DELETE
 import "@vuepic/vue-datepicker/dist/main.css"; // FIXME AFTER REMOVING VUE-DATEPICKER, DELETE
 import "floating-vue/dist/style.css"; // TODO AFTER REMOVING FLOATING-VUE, DELETE — the plugin itself is already gone, only this stylesheet remains
@@ -42,13 +42,7 @@ provide(EnableUserAvailability, !!page.props.enableUserAvailability || false);
 const state = useGlobalState();
 const showUpdateAvailabilityReminder = ref(false);
 
-const didHideAvailabilityReminderOverOneDayAgo = computed(() => {
-  const dismissedOn = state.value.dismissedAvailabilityOn;
-  if (!dismissedOn) {
-    return true;
-  }
-  return differenceInDays(new Date(), new Date(dismissedOn)) > 1;
-});
+const didHideAvailabilityReminderOverOneDayAgo = computed(() => (hoursSince(state.value.dismissedAvailabilityOn) ?? Infinity) >= 48);
 
 const availabilityReminderPrompt = () => {
   if (page.props.auth.user && page.props.needsToUpdateAvailability && didHideAvailabilityReminderOverOneDayAgo.value) {

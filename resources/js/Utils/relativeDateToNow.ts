@@ -1,18 +1,22 @@
-import { differenceInCalendarDays, format } from "date-fns";
+import { weekdayName } from "@/Utils/dates";
+import type { Temporal } from "temporal-polyfill";
 
-export default function(date: Date, baseDate: Date) {
-  const diff = Math.abs(differenceInCalendarDays(date, baseDate));
-  if (diff === 0) {
+export default function(date: Temporal.PlainDate, today: Temporal.PlainDate) {
+  const days = today.until(date).days;
+  if (days === -1) {
+    return "Yesterday";
+  }
+  if (days === 0) {
     return "Today";
   }
-  if (diff === 1) {
+  if (days === 1) {
     return "Tomorrow";
   }
-  if (diff < 6) {
-    return format(date, "'This' EEEE");
+  if (days > 1 && days < 6) {
+    return `This ${weekdayName(date)}`;
   }
-  if (diff < 13) {
-    return format(date, "'Next' EEEE");
+  if (days >= 6 && days < 13) {
+    return `Next ${weekdayName(date)}`;
   }
-  return format(date, "EEEE");
+  return weekdayName(date);
 }

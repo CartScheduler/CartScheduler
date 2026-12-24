@@ -1,4 +1,5 @@
 import axios from "axios";
+import { Temporal } from "temporal-polyfill";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ref } from "vue";
 import useReservation from "@/Pages/Components/Dashboard/composables/useReservation";
@@ -31,7 +32,7 @@ const deferred = <T>() => {
 };
 
 const setup = () => {
-  const date = ref(new Date("2025-09-15T12:00:00"));
+  const date = ref(Temporal.PlainDate.from("2025-09-15"));
   const isLoading = ref(false);
   const getShifts = vi.fn(() => Promise.resolve());
   const reservationWatch = { pause: vi.fn(), resume: vi.fn() };

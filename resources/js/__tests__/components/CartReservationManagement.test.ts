@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/vue";
 import axios from "axios";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import CartReservationManagement from "@/Pages/Admin/Dashboard/CartReservationManagement.vue";
+import type { Temporal } from "temporal-polyfill";
 
 /** Captures the options handed to PrimeVue's confirm service. */
 const confirmRequire = vi.hoisted(() => vi.fn());
@@ -82,13 +83,13 @@ const shiftsPayload = () => ({
 });
 
 /** The date each calendar was given when it mounted: PrimeVue shows that month and keeps showing it. */
-const datesThePickerMountedWith: Date[] = [];
+const datesThePickerMountedWith: Temporal.PlainDate[] = [];
 
 const stubs = {
   DatePicker: {
     props: ["date", "isReady"],
     setup: (props: Record<string, unknown>) => {
-      datesThePickerMountedWith.push(props["date"] as Date);
+      datesThePickerMountedWith.push(props["date"] as Temporal.PlainDate);
     },
     template: "<div data-testid='date-picker' :data-ready='String(isReady)' />",
   },
@@ -279,12 +280,12 @@ describe("CartReservationManagement: opening on a date", () => {
     expect(route).toHaveBeenCalledWith("admin.assigned-shifts", "2030-05-10");
     // Set before the calendar mounts, so it shows May 2030 rather than snapping back to this month.
     expect(datesThePickerMountedWith).toHaveLength(1);
-    expect(datesThePickerMountedWith[0]).toEqual(new Date(2030, 4, 10, 12));
+    expect(datesThePickerMountedWith[0]?.toString()).toBe("2030-05-10");
   });
 
   it("fetches once when the requested date is today", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date(2030, 4, 10, 9));
+    vi.setSystemTime(new Date("2030-05-10T09:00:00+10:00"));
 
     await renderManagement({ openOnDate: "2030-05-10" });
 
@@ -294,7 +295,7 @@ describe("CartReservationManagement: opening on a date", () => {
 
   it("opens on today when the requested date cannot be read", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date(2030, 4, 10, 9));
+    vi.setSystemTime(new Date("2030-05-10T09:00:00+10:00"));
 
     await renderManagement({ openOnDate: "not-a-date" });
 
@@ -304,7 +305,7 @@ describe("CartReservationManagement: opening on a date", () => {
 
   it("opens on today without a requested date, and never touches the URL or history", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date(2030, 4, 10, 9));
+    vi.setSystemTime(new Date("2030-05-10T09:00:00+10:00"));
     const historyLength = window.history.length;
 
     await renderManagement();

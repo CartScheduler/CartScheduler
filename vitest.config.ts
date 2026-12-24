@@ -10,7 +10,8 @@ export default defineConfig({
     env: {
       // Pin the test-process timezone so date assertions (and snapshots) don't
       // depend on the host machine's TZ — e.g. the UTC Sail container vs local dev.
-      TZ: "Australia/Melbourne",
+      // TEST_TZ runs the whole suite as if on a device somewhere else.
+      TZ: process.env["TEST_TZ"] ?? "Australia/Melbourne",
     },
     setupFiles: [
       "vitest-localstorage-mock",

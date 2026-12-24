@@ -2,6 +2,7 @@
 import { usePage } from "@inertiajs/vue3";
 import { computed } from "vue";
 import LocationDetails from "@/Pages/Components/Dashboard/LocationDetails.vue";
+import type { Temporal } from "temporal-polyfill";
 import type { Location } from "@/Composables/useLocationFilter";
 import type { ShiftItem } from "@/Pages/Components/Dashboard/lib/getShiftItem";
 
@@ -10,7 +11,7 @@ const { show, shift } = defineProps<{
   shift: ShiftItem | undefined;
   location: Location | undefined;
   isRestricted: boolean;
-  date: Date;
+  date: Temporal.PlainDate;
 }>();
 
 const emit = defineEmits<{

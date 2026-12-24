@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { templateRef } from "@vueuse/core";
-import { addMinutes, areIntervalsOverlapping, format, getDay, parse, subMinutes } from "date-fns";
+import { Temporal } from "temporal-polyfill";
 import { computed, ref, useId } from "vue";
+import { formatTime, sundayFirstIndex } from "@/Utils/dates";
 import type { EmptyShift, Shift } from "@/Composables/useLocationFilter";
 
 export interface Selection {
@@ -13,7 +14,7 @@ export interface Selection {
 
 const props = defineProps<{
   volunteer: App.Data.UserData;
-  date: Date;
+  date: Temporal.PlainDate;
   shift: Shift;
   locationId: number;
   emptyShiftsForTime: Array<EmptyShift>;
@@ -25,15 +26,19 @@ const emit = defineEmits<{
 
 const model = ref<Selection>();
 
-const shiftStart = computed(() => parse(props.shift.start_time, "HH:mm:ss", props.date));
-const dayOfWeek = computed(() => getDay(props.date));
-const formattedDate = computed(() => format(props.date, "yyyy-MM-dd"));
+const shiftStart = computed(() => Temporal.PlainTime.from(props.shift.start_time));
+const dayOfWeek = computed(() => sundayFirstIndex(props.date));
+const formattedDate = computed(() => props.date.toString());
+
+/** Whether the other shift's first 30 minutes fall within 45 minutes either side of this shift's start. */
+const startsNearby = (startTime: Temporal.PlainTime) => {
+  const minutesLater = shiftStart.value.until(startTime).total("minutes");
+
+  return minutesLater > -75 && minutesLater < 45;
+};
 
 const hasMatch = (shiftData:EmptyShift) => {
-  return areIntervalsOverlapping(
-    { start: subMinutes(shiftStart.value, 45), end: addMinutes(shiftStart.value, 45) },
-    { start: shiftData.startTime, end: addMinutes(shiftData.startTime, 30) },
-  )
+  return startsNearby(shiftData.startTime)
     && shiftData.locationId !== props.locationId
     && shiftData.days[dayOfWeek.value]
     && (
@@ -47,7 +52,7 @@ const shiftsForTime = computed(() => {
   return props.emptyShiftsForTime
     ?.filter((shiftData) => hasMatch(shiftData))
     ?.map(({ location, locationId, shiftId, currentVolunteers, startTime, endTime }) => {
-      const label = `${location}: ${format(startTime, "h:mm a")} - ${format(endTime, "h:mm a")}`;
+      const label = `${location}: ${formatTime(startTime)} - ${formatTime(endTime)}`;
 
       const volunteers = currentVolunteers.map((volunteer) => {
         const prefix = volunteer.gender === "male" ? "Bro" : "Sis";

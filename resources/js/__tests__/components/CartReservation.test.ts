@@ -1,4 +1,5 @@
 import { fireEvent, render } from "@testing-library/vue";
+import { Temporal } from "temporal-polyfill";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ref } from "vue";
 import Dialog from "@/Components/Dialog.vue";
@@ -32,10 +33,10 @@ vi.mock("@/store", () => ({ useGlobalState: () => ref(store) }));
 
 vi.mock("@/Composables/useLocationFilter", () => ({
   default: () => ({
-    date: ref(new Date("2025-09-15T12:00:00")),
+    date: ref(Temporal.PlainDate.from("2025-09-15")),
     freeShifts: ref(undefined),
     isLoading: ref(false),
-    loadedDate: ref(new Date("2025-09-15T12:00:00")),
+    loadedDate: ref(Temporal.PlainDate.from("2025-09-15")),
     locations: ref([]),
     maxReservationDate: ref(undefined),
     serverDates: ref(undefined),

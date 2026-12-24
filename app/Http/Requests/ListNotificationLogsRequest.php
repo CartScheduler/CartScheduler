@@ -40,8 +40,8 @@ class ListNotificationLogsRequest extends FormRequest
             'channel' => ['nullable', 'string', 'max:50'],
             'search' => ['nullable', 'string', 'max:255'],
             'period' => ['nullable', Rule::in(array_keys(self::PERIODS))],
-            'from' => ['nullable', 'date'],
-            'to' => ['nullable', 'date', 'after_or_equal:from'],
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
             'resolution' => ['nullable', Rule::in(self::RESOLUTIONS)],
         ];
     }

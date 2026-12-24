@@ -18,9 +18,10 @@ const Labels = {
 } as const;
 
 export type LocalStore = {
-  /** Explicitly `undefined` in the defaults, which `exactOptionalPropertyTypes`
-   *  only allows when the type says so. */
-  dismissedAvailabilityOn?: Date | undefined;
+  /** When the reminder was last put off, as a moment in UTC. Explicitly `undefined`
+   *  in the defaults, which `exactOptionalPropertyTypes` only allows when the type
+   *  says so. */
+  dismissedAvailabilityOn?: string | undefined;
   columnFilters: {
     responsibleBrother: { label: typeof Labels.ResponsibleBrother; value: boolean };
     gender: { label: typeof Labels.Gender; value: boolean };

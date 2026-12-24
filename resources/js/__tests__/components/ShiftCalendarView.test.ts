@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/vue";
+import { Temporal } from "temporal-polyfill";
 import { describe, expect, it } from "vitest";
 import ShiftCalendarView from "@/Pages/Components/Dashboard/ShiftCalendarView.vue";
 import type { Location } from "@/Composables/useLocationFilter";
@@ -33,7 +34,7 @@ const renderView = (
 ) => render(ShiftCalendarView, {
   slots,
   props: {
-    date: new Date("2025-09-15T12:00:00"),
+    date: Temporal.PlainDate.from("2025-09-15"),
     shiftMarkers: [],
     locations,
     isLoading: false,

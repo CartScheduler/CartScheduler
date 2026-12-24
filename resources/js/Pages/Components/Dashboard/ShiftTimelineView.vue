@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import LocationPanel from "@/Pages/Components/Dashboard/LocationPanel.vue";
 import ShiftList from "@/Pages/Components/Dashboard/ShiftList.vue";
+import type { Temporal } from "temporal-polyfill";
 import type { Location } from "@/Composables/useLocationFilter";
 import type { ShiftItem as SelectedShift } from "@/Pages/Components/Dashboard/lib/getShiftItem";
 import type { AuthUser } from "@/types/laravel-request-helpers";
@@ -14,7 +15,7 @@ const { locations, isActive = true, showSwitchButton = true } = defineProps<{
   isRestricted: boolean;
   isNotMobile: boolean;
   isShiftDataResolved: boolean;
-  date: Date;
+  date: Temporal.PlainDate;
   user: AuthUser;
   userShiftLocations: Set<number>;
   /** False while this view is parked off-screen in the mobile view carousel. */

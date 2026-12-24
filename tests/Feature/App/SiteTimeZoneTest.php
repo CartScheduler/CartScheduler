@@ -2,6 +2,7 @@
 
 use App\Enums\AssignmentSource;
 use App\Enums\DBPeriod;
+use App\Http\Requests\ExportDateRangeRequest;
 use App\Models\Location;
 use App\Models\Shift;
 use App\Models\ShiftUser;
@@ -135,3 +136,43 @@ test('admins can only use a plain date to assign, move and find volunteers', fun
     $this->getJson("/admin/available-users-for-shift/{$this->shift->id}?".http_build_query(['date' => $date]))
         ->assertJsonValidationErrors('date');
 })->with('dates that are not plain dates');
+
+test('a volunteer can leave a shift after the last date, and an admin can assign one', function () {
+    ($this->atSite)('Australia/Perth', '2025-09-15 04:00:00');
+    $this->shift->attachUserOnDate($this->volunteer, '2025-11-01', $this->volunteer, AssignmentSource::SelfBooked);
+
+    ($this->book)('2025-11-01', reserve: false)->assertOk();
+    $this->assertDatabaseCount('shift_user', 0);
+
+    $this->actingAs(User::factory()->adminRoleUser()->create())->putJson('/admin/toggle-shift-for-user', [
+        'location' => $this->location->id,
+        'shift' => $this->shift->id,
+        'user' => $this->volunteer->id,
+        'do_reserve' => true,
+        'date' => '2025-11-01',
+    ])->assertOk();
+    $this->assertDatabaseCount('shift_user', 1);
+});
+
+test('the calendar has nothing to show after the last date, or for a date that does not exist', function (string $date) {
+    ($this->atSite)('Australia/Perth', '2025-09-15 04:00:00');
+
+    $this->actingAs($this->volunteer)->getJson("/shifts/$date")->assertOk()->assertExactJson([
+        'locations' => [],
+        'shifts' => [],
+        'freeShifts' => [],
+        'maxDateReservation' => '2025-10-31',
+    ]);
+})->with(['2025-11-01', '2025-13-45']);
+
+test('date filters and exports only accept plain dates', function (string $date) {
+    $this->actingAs(User::factory()->enabled()->adminRoleUser()->create());
+
+    $this->getJson(route('admin.notifications.index', ['from' => $date]))->assertJsonValidationErrors('from');
+    $this->getJson(route('admin.notifications.index', ['to' => $date]))->assertJsonValidationErrors('to');
+
+    $exportRules = (new ExportDateRangeRequest)->rules();
+    expect(validator(['start_date' => $date, 'end_date' => $date], $exportRules)->errors()->keys())->toBe(['start_date', 'end_date'])
+        ->and(validator(['start_date' => '2025-09-15', 'end_date' => '2025-09-15'], $exportRules)->passes())->toBeTrue()
+        ->and(validator(['start_date' => '2025-09-15', 'end_date' => '2025-09-14'], $exportRules)->errors()->keys())->toBe(['end_date']);
+})->with(['2025-09-15T23:30:00-07:00', 'tomorrow', '15/09/2025']);

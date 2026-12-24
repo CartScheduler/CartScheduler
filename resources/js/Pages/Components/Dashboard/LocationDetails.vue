@@ -1,16 +1,17 @@
 <script setup lang="ts">
-import { format, parse } from "date-fns";
 import { computed, onMounted, useTemplateRef } from "vue";
-import useSiteToday from "@/Composables/useSiteToday";
+import useSiteClock from "@/Composables/useSiteClock";
+import { formatTime } from "@/Utils/dates";
 import relativeDateToNow from "@/Utils/relativeDateToNow";
 import sanitiseRichText from "@/Utils/sanitiseRichText";
+import type { Temporal } from "temporal-polyfill";
 import type { Location } from "@/Composables/useLocationFilter";
 import type { AuthUser } from "@/types/laravel-request-helpers";
 
 const { location } = defineProps<{
   location: Location;
   isRestricted: boolean;
-  date: Date;
+  date: Temporal.PlainDate;
   user: AuthUser;
 }>();
 
@@ -34,8 +35,7 @@ const gridCols: Record<Location["max_volunteers"], string> = {
   5: "grid-cols-sm-reservation-5 sm:grid-cols-reservation-5",
 };
 
-const siteToday = useSiteToday();
-const formatTime = (time: string) => format(parse(time, "HH:mm:ss", siteToday()), "h:mm a");
+const { siteToday } = useSiteClock();
 
 const shiftWrapper = useTemplateRef("shiftWrapper");
 

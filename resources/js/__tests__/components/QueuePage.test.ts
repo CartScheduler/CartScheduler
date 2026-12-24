@@ -8,6 +8,7 @@ const routerDelete = vi.fn();
 const copy = vi.fn();
 
 vi.mock("@inertiajs/vue3", () => ({
+  usePage: () => ({ props: { shiftAvailability: { timezone: "Australia/Perth" } } }),
   Link: { props: ["href"], template: "<a :href='href'><slot /></a>" },
   router: {
     post: (...args: unknown[]) => routerPost(...args),

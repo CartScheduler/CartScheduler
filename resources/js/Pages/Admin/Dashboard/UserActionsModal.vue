@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { format } from "date-fns";
 import { Menu as VMenu } from "floating-vue";
 import { computed, inject, onBeforeMount, reactive, ref } from "vue";
 import QuestionCircle from "@/Components/Icons/QuestionCircle.vue";
@@ -10,13 +9,15 @@ import JetLabel from "@/Jetstream/Label.vue";
 import JetToggle from "@/Jetstream/Toggle.vue";
 import UserTable from "@/Pages/Admin/Dashboard/UserTable.vue";
 import { useGlobalState } from "@/store";
+import { shortMonthName } from "@/Utils/dates";
 import { EnableUserAvailability } from "@/Utils/provide-inject-keys.js";
+import type { Temporal } from "temporal-polyfill";
 import type { Location, Shift } from "@/Composables/useLocationFilter";
 import type { AssignVolunteerPayload } from "@/types/types";
 
 const props = defineProps<{
   show: boolean;
-  date: Date;
+  date: Temporal.PlainDate;
   shift: Shift | undefined;
   location: Location | undefined;
 }>();
@@ -68,7 +69,7 @@ const volunteerAssigned = function(data: AssignVolunteerPayload) {
   <PDialog maximizable v-model:visible="showModal" modal class="w-11/12">
     <!--  <JetDialogModal :show="showModal" maxWidth="7xl" @close="closeModal"> -->
     <template #header>
-      Assign a volunteer to {{ location?.name }} on {{ format(props.date, "MMM d, yyyy") }}
+      Assign a volunteer to {{ location?.name }} on {{ `${shortMonthName(props.date)} ${props.date.day}, ${props.date.year}` }}
     </template>
 
     <template #default>
