@@ -172,7 +172,7 @@ const doesDateHaveShifts = (shift: ShiftItem | undefined) => shift?.formattedDat
                 :key="idx"
                 class="s relative ms-6 sm:z-10 sm:ms-0 sm:shrink-0 sm:pt-11 m:border-none">
               <button type="button"
-                      class="group sm:hover:text-rostered-marker dark:sm:hover:text-rostered-marker-light hover:sm:before:bg-rostered-marker hover:sm:before:dark:bg-rostered-marker-light ms-2 mt-[2px] flex w-full cursor-pointer flex-col items-start rounded-s py-1 ps-2 sm:ms-0 sm:w-auto sm:items-center sm:rounded sm:px-4 sm:pt-0 sm:text-sm sm:transition-[background-color,padding] sm:duration-300 sm:before:h-3 sm:before:bg-neutral-400 sm:before:transition-colors sm:before:duration-300 sm:before:dark:bg-neutral-600"
+                      class="group sm:hover:text-rostered-marker dark:sm:hover:text-rostered-marker-light hover:sm:before:bg-rostered-marker hover:sm:before:dark:bg-rostered-marker-light ms-2 mt-[2px] flex w-[calc(100%-theme(spacing.2))] cursor-pointer flex-col items-start rounded-s py-1 ps-2 sm:ms-0 sm:w-auto sm:items-center sm:rounded sm:px-4 sm:pt-0 sm:text-sm sm:transition-[background-color,padding] sm:duration-300 sm:before:h-3 sm:before:bg-neutral-400 sm:before:transition-colors sm:before:duration-300 sm:before:dark:bg-neutral-600"
                       :class="isShiftSelected(shift)
                         ? 'selected text-rostered-marker dark:text-rostered-marker-light border-l-2 ' +
                           'border-l-rostered-marker sm:border-l-0 sm:before:w-0.5 sm:before:bg-rostered-marker-light ' +

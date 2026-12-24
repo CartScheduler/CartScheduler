@@ -222,7 +222,7 @@ describe("CartReservation", () => {
     await vi.waitFor(() => expect(track.style.height).toBe("600px"));
   });
 
-  it("marks the bottom of the window while the calendar runs past it", async () => {
+  it("marks the bottom of the window while either view runs past it", async () => {
     const { container, findByTestId, getAllByRole } = renderCartReservation();
     await findByTestId("calendar");
 
@@ -233,12 +233,14 @@ describe("CartReservation", () => {
     expect(fade.getAttribute("aria-hidden")).toBe("true");
     expect(fade.className).toContain("sm:hidden");
 
-    // Above the calendar, below the indicator it stops short of.
-    expect(fade.className).toContain("bottom-[calc(env(safe-area-inset-bottom)+2.5rem)]");
+    // Right on top of the 2rem indicator: any higher leaves a strip of unfaded text between the two.
+    expect(fade.className).toContain("bottom-[calc(env(safe-area-inset-bottom)+2rem)]");
 
-    // The timeline was not asked for, and an empty one does not overflow at all.
-    getAllByRole("button", { name: dotLabel })[1]?.click();
-    await vi.waitFor(() => expect(container.querySelector(".page-end-fade")).toBeNull());
+    // The timeline can run past the window just as the calendar does.
+    const timelineDot = getAllByRole("button", { name: dotLabel })[1]!;
+    timelineDot.click();
+    await vi.waitFor(() => expect(timelineDot.getAttribute("aria-current")).toBe("true"));
+    expect(container.querySelector(".page-end-fade")).not.toBeNull();
   });
 
   it("keeps the view indicator at the bottom of the window, whatever the views do", async () => {
