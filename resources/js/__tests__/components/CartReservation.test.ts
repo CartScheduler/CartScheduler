@@ -233,8 +233,9 @@ describe("CartReservation", () => {
     expect(fade.getAttribute("aria-hidden")).toBe("true");
     expect(fade.className).toContain("sm:hidden");
 
-    // Right on top of the 2rem indicator: any higher leaves a strip of unfaded text between the two.
-    expect(fade.className).toContain("bottom-[calc(env(safe-area-inset-bottom)+2rem)]");
+    // Runs on behind the indicator: stopping above it leaves a hard line where the two meet.
+    expect(fade.className).toContain("bottom-0");
+    expect(fade.className).toContain("h-[calc(env(safe-area-inset-bottom)+6rem)]");
 
     // The timeline can run past the window just as the calendar does.
     const timelineDot = getAllByRole("button", { name: dotLabel })[1]!;
@@ -255,7 +256,7 @@ describe("CartReservation", () => {
     expect(dots.className).toContain("max-sm:fixed");
     expect(dots.className).not.toContain("max-sm:sticky");
     expect(dots.className).toContain("max-sm:bottom-0");
-    expect(dots.className).toContain("backdrop-blur-sm");
+    expect(dots.className).toContain("soft-blur-bar");
 
     // Out of flow, so the views have to be padded clear of them.
     const root = container.firstElementChild as HTMLElement;
