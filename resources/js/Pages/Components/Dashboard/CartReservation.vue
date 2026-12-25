@@ -321,13 +321,14 @@ const onHintChoice = (keep: boolean) => {
 
     <!--
       Marks the bottom of the window while the view on screen runs past it, so the
-      page reads as continuing rather than ending. Sits right on top of the indicator's
-      own strip, and fades itself out over the last 4rem of the scroll — at the
+      page reads as continuing rather than ending. Runs on behind the indicator to the
+      bottom of the window: stopping on top of it draws a line across the page where
+      the two meet. It fades itself out over the last 4rem of the scroll — at the
       end of the page there is nothing left to point at. A view short enough to
       fit never shows it. Only where the page is the scroller.
     -->
     <div aria-hidden="true"
-         class="page-end-fade bottom-[calc(env(safe-area-inset-bottom)+2rem)] sm:hidden" />
+         class="page-end-fade bottom-0 h-[calc(env(safe-area-inset-bottom)+6rem)] sm:hidden" />
 
     <!--
       Says which of the two views you are on, and that there is exactly one
@@ -342,7 +343,7 @@ const onHintChoice = (keep: boolean) => {
       The safe-area padding matters here: pinned to the bottom of the window,
       without it these sit under the home indicator on a notched phone.
     -->
-    <nav class="bg-panel/75 dark:bg-panel-dark/75 flex items-center justify-center py-1 backdrop-blur-sm max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-30 pb-[calc(env(safe-area-inset-bottom)+0.25rem)] sm:hidden"
+    <nav class="soft-blur-bar flex items-center justify-center py-1 max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-30 pb-[calc(env(safe-area-inset-bottom)+0.25rem)] sm:hidden"
          aria-label="Dashboard views">
       <button v-for="view in VIEWS"
               :key="view"

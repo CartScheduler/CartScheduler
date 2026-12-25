@@ -66,16 +66,26 @@
        Same progressive enhancement as the gradients above: opacity-0 by
        default, so a browser without scroll-driven animations shows nothing, and
        so does a page short enough not to overflow — which leaves the root
-       timeline inactive. The host places its own `bottom`, since what sits
-       below the fade is the host's business. */
+       timeline inactive. The host sets its own `bottom` and height, since what
+       sits over the end of the fade is the host's business. */
     .page-end-fade {
-        @apply pointer-events-none fixed inset-x-0 z-20 h-16 bg-gradient-to-t bg-no-repeat opacity-0;
+        @apply pointer-events-none fixed inset-x-0 z-20 bg-gradient-to-t bg-no-repeat opacity-0;
         @apply from-panel to-transparent dark:from-panel-dark;
 
         @supports (animation-timeline: scroll()) {
             animation: scroll-edge-fade-out linear both;
             animation-timeline: scroll(root block);
             animation-range: calc(100% - 4rem) 100%;
+        }
+    }
+
+    /* Blurs what passes behind a bar pinned to the bottom of the window, easing in
+       from 1.5rem above it so there is no hard line where the blur starts. It sits
+       on a pseudo-element because the mask would fade the bar's own content too. */
+    .soft-blur-bar {
+        &::before {
+            @apply pointer-events-none absolute inset-x-0 bottom-0 -top-6 -z-10 bg-panel/75 backdrop-blur-sm content-[''] dark:bg-panel-dark/75;
+            mask-image: linear-gradient(to bottom, transparent, black 3rem);
         }
     }
 
