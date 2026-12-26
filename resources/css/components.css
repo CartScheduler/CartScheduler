@@ -231,6 +231,10 @@
                 overflow-wrap: anywhere;
             }
 
+            td:not([data-label]) .p-button {
+                @apply mt-2 w-full;
+            }
+
             td[data-label] {
                 display: grid;
                 grid-template-columns: 6.5rem minmax(0, 1fr);

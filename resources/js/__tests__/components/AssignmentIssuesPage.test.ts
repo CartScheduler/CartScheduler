@@ -12,6 +12,10 @@ const route = (name: string, params?: Record<string, string>) =>
   `/${name}${params ? `?${new URLSearchParams(params).toString()}` : ""}`;
 
 const stubs = {
+  PButton: {
+    props: ["as", "href", "label"],
+    template: "<component :is='as' :href='href'>{{ label }}</component>",
+  },
   PageHeader: { template: "<div><slot /></div>" },
   BackButton: { template: "<a />" },
   Link: { props: ["href"], template: "<a :href='href'><slot /></a>" },
@@ -22,6 +26,7 @@ const issue = (overrides: Partial<App.Data.AssignmentIssueData> = {}): App.Data.
   reason: "holiday",
   reason_label: "Holiday",
   shift_date: "2023-01-10",
+  shift_id: 5,
   start_time: "09:00:00",
   end_time: "11:00:00",
   location_name: "Main Street",
@@ -46,8 +51,8 @@ const issueWithout = (...keys: (keyof App.Data.AssignmentIssueData)[]) => {
   return result as App.Data.AssignmentIssueData;
 };
 
-const HOLIDAY_RANGE = /Holiday: 9 Jan – 17 Jan/;
-const ONE_DAY_HOLIDAY = /Holiday: 10 Jan$/;
+const HOLIDAY_RANGE = "9 Jan – 17 Jan";
+const ONE_DAY_HOLIDAY = "10 Jan";
 const EVE_OR_FAY = /Eve|Fay/;
 const SORT_TEST_NAMES = /^(Ann|Bea|Cal|Dee)$/;
 
@@ -75,7 +80,7 @@ describe("Assignment issues page", () => {
     expect(row.getByText("Main Street")).toBeTruthy();
     expect(row.getByText("Jane Holiday")).toBeTruthy();
     expect(row.getByText(HOLIDAY_RANGE)).toBeTruthy();
-    expect(row.getByText("Trip north")).toBeTruthy();
+    expect(row.getByText("Holiday: Trip north")).toBeTruthy();
     expect(row.getByText("0400 000 000").getAttribute("href")).toBe("tel:0400 000 000");
     expect(row.getByText("jane@example.test").getAttribute("href")).toBe("mailto:jane@example.test");
     expect(row.getByTestId("provenance").textContent).toBe("Admin (Admin Person)");
@@ -100,6 +105,18 @@ describe("Assignment issues page", () => {
     expect(screen.getByTestId("provenance").textContent).toBe("Admin");
   });
 
+  it("shows only the reason when the holiday has no description", () => {
+    renderList([issueWithout("holiday_description")]);
+
+    expect(screen.getByText("Holiday", { selector: "td div" })).toBeTruthy();
+  });
+
+  it("leaves the volunteer's name out when they booked the shift themselves", () => {
+    renderList([issue({ assignment_source: "self", assignment_source_label: "Self-booked", assigned_by_name: "Jane Holiday" })]);
+
+    expect(screen.getByTestId("provenance").textContent).toBe("Self-booked");
+  });
+
   it("says nobody else is on the shift when the volunteer is alone", () => {
     renderList([issue({ other_volunteers: [] })]);
 
@@ -115,11 +132,14 @@ describe("Assignment issues page", () => {
     expect(within(row).getByRole("rowheader").textContent).toContain("Tue 10 Jan 2023");
   });
 
-  it("links each issue to the admin dashboard on the shift date", () => {
+  it("links each issue to its volunteer's shift on the admin dashboard", () => {
     renderList([issue(), issue({ id: 2, shift_date: "2023-01-16" })]);
 
     const links = screen.getAllByText("Reassign").map((element) => element.closest("a")?.getAttribute("href"));
-    expect(links).toEqual(["/admin.dashboard?date=2023-01-10", "/admin.dashboard?date=2023-01-16"]);
+    expect(links).toEqual([
+      "/admin.dashboard?date=2023-01-10&shift=5&volunteer=31",
+      "/admin.dashboard?date=2023-01-16&shift=5&volunteer=31",
+    ]);
   });
 });
 
@@ -146,7 +166,7 @@ describe("Assignment issues page: sorting", () => {
   it("starts in shift order, nearest first", () => {
     renderList([adminByZed, adminByAmy, selfBooked, unknown]);
 
-    expect(renderedIds()).toEqual(["Unknown", "Self-booked (Bea)", "Admin (Amy Admin)", "Admin (Zed Admin)"]);
+    expect(renderedIds()).toEqual(["Unknown", "Self-booked", "Admin (Amy Admin)", "Admin (Zed Admin)"]);
     expect(header("shift").getAttribute("aria-sort")).toBe("ascending");
   });
 
@@ -155,7 +175,7 @@ describe("Assignment issues page: sorting", () => {
 
     await fireEvent.click(screen.getByTestId("sort-provenance"));
 
-    expect(renderedIds()).toEqual(["Admin (Amy Admin)", "Admin (Zed Admin)", "Self-booked (Bea)", "Unknown"]);
+    expect(renderedIds()).toEqual(["Admin (Amy Admin)", "Admin (Zed Admin)", "Self-booked", "Unknown"]);
     expect(header("provenance").getAttribute("aria-sort")).toBe("ascending");
     expect(header("shift").getAttribute("aria-sort")).toBe("none");
   });
@@ -166,7 +186,7 @@ describe("Assignment issues page: sorting", () => {
     await fireEvent.click(screen.getByTestId("sort-provenance"));
     await fireEvent.click(screen.getByTestId("sort-provenance"));
 
-    expect(renderedIds()).toEqual(["Unknown", "Self-booked (Bea)", "Admin (Zed Admin)", "Admin (Amy Admin)"]);
+    expect(renderedIds()).toEqual(["Unknown", "Self-booked", "Admin (Zed Admin)", "Admin (Amy Admin)"]);
     expect(header("provenance").getAttribute("aria-sort")).toBe("descending");
   });
 

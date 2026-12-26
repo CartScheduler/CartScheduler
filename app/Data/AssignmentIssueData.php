@@ -26,6 +26,7 @@ class AssignmentIssueData extends Data
         public string $start_time,
         #[LiteralTypeScriptType('TwentyFourHourTime')]
         public string $end_time,
+        public int $shift_id,
         public string $location_name,
         public int $volunteer_id,
         public string $volunteer_name,
@@ -59,6 +60,7 @@ class AssignmentIssueData extends Data
             shift_date: $shiftDate,
             start_time: $assignment->shift->start_time,
             end_time: $assignment->shift->end_time,
+            shift_id: $assignment->shift_id,
             location_name: $assignment->shift->location->name,
             volunteer_id: $assignment->user->id,
             volunteer_name: $assignment->user->name,

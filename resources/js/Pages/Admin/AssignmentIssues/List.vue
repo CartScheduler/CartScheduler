@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import { Link } from "@inertiajs/vue3";
 import { format, parse, parseISO } from "date-fns";
 import { computed, ref } from "vue";
-import WarningBadge from "@/Components/WarningBadge.vue";
 
 type Issue = App.Data.AssignmentIssueData;
 type SortColumn = "shift" | "location" | "volunteer" | "reason" | "provenance";
@@ -24,12 +24,16 @@ const holidayRange = (issue: Issue) => {
     : `${formatShortDate(issue.holiday_start)} – ${formatShortDate(issue.holiday_end)}`;
 };
 
+/** Not for a self-booking: the volunteer is already named in the row. */
+const assignedByName = (issue: Issue) => issue.assignment_source === "self" ? undefined : issue.assigned_by_name;
+
 const provenance = (issue: Issue) => {
   if (!issue.assignment_source_label) {
     return "Unknown";
   }
-  return issue.assigned_by_name
-    ? `${issue.assignment_source_label} (${issue.assigned_by_name})`
+  const name = assignedByName(issue);
+  return name
+    ? `${issue.assignment_source_label} (${name})`
     : issue.assignment_source_label;
 };
 
@@ -52,7 +56,7 @@ const sortValues: Record<SortColumn, (issue: Issue) => string> = {
   // Groups by source (Admin, Self-booked, then Unknown last), then by who made the assignment. The leading rank
   // puts Unknown last; a symbol would not, because localeCompare sorts punctuation before letters.
   provenance: (issue) => issue.assignment_source_label
-    ? `0 ${issue.assignment_source_label} ${issue.assigned_by_name ?? ""}`
+    ? `0 ${issue.assignment_source_label} ${assignedByName(issue) ?? ""}`
     : "1",
 };
 
@@ -143,19 +147,24 @@ const ariaSort = (column: SortColumn) => {
               <div><a :href="`mailto:${issue.volunteer_email}`">{{ issue.volunteer_email }}</a></div>
             </td>
             <td class="py-3 pe-4" data-label="Reason">
-              <WarningBadge :label="holidayRange(issue) ? `${issue.reason_label}: ${holidayRange(issue)}` : issue.reason_label" />
-              <div v-if="issue.holiday_description" class="mt-1 italic">{{ issue.holiday_description }}</div>
+              <div v-if="holidayRange(issue)" class="font-semibold leading-tight">{{ holidayRange(issue) }}</div>
+              <div class="leading-tight">
+                {{ issue.holiday_description ? `${issue.reason_label}: ${issue.holiday_description}` : issue.reason_label }}
+              </div>
             </td>
             <td class="py-3 pe-4" data-label="Assigned" data-testid="provenance">{{ provenance(issue) }}</td>
             <td class="py-3 pe-4" data-label="Also on this shift">
               {{ issue.other_volunteers.length ? issue.other_volunteers.join(", ") : "Nobody" }}
             </td>
             <td class="py-3 text-right">
-              <Link :href="route('admin.dashboard', { date: issue.shift_date })"
-                    class="inline-flex items-center gap-1 underline whitespace-nowrap">
-                <span class="iconify mdi--account-switch-outline" />
-                Reassign
-              </Link>
+              <PButton :as="Link"
+                       :href="route('admin.dashboard', { date: issue.shift_date, shift: issue.shift_id, volunteer: issue.volunteer_id })"
+                       label="Reassign"
+                       icon="iconify mdi--account-switch-outline"
+                       size="small"
+                       severity="info"
+                       variant="outlined"
+                       class="whitespace-nowrap !no-underline" />
             </td>
           </tr>
         </tbody>

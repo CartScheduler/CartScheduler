@@ -7,7 +7,7 @@ import NotificationsPanel from "@/Pages/Admin/Dashboard/NotificationsPanel.vue";
 import QueueStatusPanel from "@/Pages/Admin/Dashboard/QueueStatusPanel.vue";
 import Tags from "@/Pages/Admin/Dashboard/Tags.vue";
 
-const { notificationStats = null, queueStatus = null, assignmentIssues = null, openOnDate = null } = defineProps<{
+const { notificationStats = null, queueStatus = null, assignmentIssues = null, openOnDate = null, openOnAssignment = null } = defineProps<{
   totalUsers: number;
   totalLocations: number;
   shiftFilledData: App.Data.FilledShiftData[];
@@ -19,6 +19,8 @@ const { notificationStats = null, queueStatus = null, assignmentIssues = null, o
   assignmentIssues?: App.Data.AssignmentIssueCountsData | null;
   /** The day to open the shifts on (YYYY-MM-DD), when the dashboard was opened with `?date=`. */
   openOnDate?: string | null;
+  /** The assignment to open and highlight on that day, when the URL also had `&shift=` and `&volunteer=`. */
+  openOnAssignment?: { shiftId: number; volunteerId: number } | null;
 }>();
 
 // Keep the queue and notification panels current without reloading the rest of the page.
@@ -77,7 +79,7 @@ if (notificationStats || queueStatus) {
         counts sit on one or two rows and cost nothing, so the order stands.
       -->
       <div class="dashboard std-border col-span-full grid grid-cols-1 max-sm:order-first sm:rounded-lg sm:border sm:p-6">
-        <CartReservationManagement :open-on-date="openOnDate" />
+        <CartReservationManagement :open-on-date="openOnDate" :open-on-assignment="openOnAssignment" />
       </div>
       <div
           class="col-span-full border border-neutral-300/75 dark:border-neutral-700/75 p-6 rounded-lg grid grid-cols-1">
