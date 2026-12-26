@@ -145,7 +145,7 @@ const details = computed(() => [
 
     <section class="bg-panel dark:bg-panel-dark border std-border sm:rounded-lg p-4 sm:p-6 grid gap-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <h3 class="text-lg font-semibold">Failed jobs</h3>
+        <h3 class="text-lg font-semibold">Failed Jobs</h3>
         <PButton v-if="failedJobs.total > 1"
                  label="Retry all"
                  icon="iconify mdi--refresh"
@@ -211,7 +211,7 @@ const details = computed(() => [
     </section>
 
     <section class="bg-panel dark:bg-panel-dark border std-border sm:rounded-lg p-4 sm:p-6 grid gap-3">
-      <h3 class="text-lg font-semibold">Waiting jobs</h3>
+      <h3 class="text-lg font-semibold">Waiting Jobs</h3>
       <p v-if="!pendingJobs.length" class="text-sm text-gray-600 dark:text-gray-300">
         {{ status.connection === "database" ? "The queue is empty." : "Waiting jobs can only be listed for the database queue." }}
       </p>

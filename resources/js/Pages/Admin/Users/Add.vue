@@ -8,7 +8,7 @@ const listRouteAction = () => {
 </script>
 
 <template>
-  <PageHeader title="Create a new User">
+  <PageHeader title="New User">
     <div class="flex justify-between">
       <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">New User</h2>
       <BackButton class="mx-3" @click.prevent="listRouteAction" />

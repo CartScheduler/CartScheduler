@@ -41,7 +41,7 @@ export default () => {
       },
       ...(page.props.enableUserAvailability
         ? [{
-          label: "Assignment issues",
+          label: "Assignment Issues",
           icon: "iconify mdi--account-alert-outline",
           routeName: "admin.assignment-issues",
           href: route("admin.assignment-issues"),

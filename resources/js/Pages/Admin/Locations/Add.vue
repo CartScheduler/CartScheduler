@@ -21,7 +21,7 @@ const newLocation: App.Data.LocationAdminData = {
 </script>
 
 <template>
-  <PageHeader title="Create a new Location">
+  <PageHeader title="New Location">
     <div class="flex justify-between">
       <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">New Location</h2>
       <BackButton class="mx-3" outline @click.prevent="listRouteAction"/>

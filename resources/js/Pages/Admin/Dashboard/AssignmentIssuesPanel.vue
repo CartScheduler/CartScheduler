@@ -15,7 +15,7 @@ const { counts } = defineProps<{
       {{ counts.open }}
     </div>
     <div class="col-start-2">
-      <div class="font-black">Assignment issues</div>
+      <div class="font-black">Assignment Issues</div>
       <div v-if="counts.open === 0">No assignment issues.</div>
 
       <template v-else>

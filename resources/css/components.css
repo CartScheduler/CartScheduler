@@ -250,6 +250,18 @@
         }
     }
 
+    /* Page titles are smaller on a phone, so the page itself starts higher up. */
+    @media (width < theme(screens.sm)) {
+        #page-header h2 {
+            @apply self-center text-xl leading-tight;
+            text-wrap: balance;
+        }
+
+        #page-header .p-button {
+            @apply py-1;
+        }
+    }
+
     .page-grid {
         display: grid;
         grid-template-columns: minmax(0, theme(screens.xl));
