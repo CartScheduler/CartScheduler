@@ -206,6 +206,31 @@ test('opening the dashboard on a date redirects to the plain dashboard URL with 
             ->where('openOnDate', '2023-01-10'));
 });
 
+test('opening the dashboard on an assignment also passes on the shift and volunteer, for one page load', function () {
+    $admin = User::factory()->adminRoleUser()->create(['is_enabled' => true]);
+
+    $this->actingAs($admin)
+        ->get('/admin?date=2023-01-10&shift=5&volunteer=31')
+        ->assertRedirect(route('admin.dashboard'));
+
+    $this->get('/admin')
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('openOnDate', '2023-01-10')
+            ->where('openOnAssignment', ['shiftId' => 5, 'volunteerId' => 31]));
+    $this->get('/admin')
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('openOnAssignment', null));
+});
+
+test('a shift or volunteer that is missing or not a number is ignored, but the date still applies', function (string $query) {
+    $admin = User::factory()->adminRoleUser()->create(['is_enabled' => true]);
+
+    $this->actingAs($admin)
+        ->get("/admin?date=2023-01-10&$query")
+        ->assertRedirect(route('admin.dashboard'))
+        ->assertSessionHas('admin_dashboard_open_on_date', '2023-01-10')
+        ->assertSessionMissing('admin_dashboard_open_on_assignment');
+})->with(['shift=5', 'volunteer=31', 'shift=abc&volunteer=31', 'shift[]=5&volunteer=31']);
+
 test('the requested date applies to one page load only, so a refresh opens on today', function () {
     $admin = User::factory()->adminRoleUser()->create(['is_enabled' => true]);
 
