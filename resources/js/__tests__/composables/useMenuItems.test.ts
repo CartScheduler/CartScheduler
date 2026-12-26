@@ -15,7 +15,7 @@ const adminSubmenu = (): MenuItem[] => {
   return mainMenuItems.value.find((item) => item.label === "Administration")?.submenu ?? [];
 };
 
-const assignmentIssuesItem = () => adminSubmenu().find((item) => item.label === "Assignment issues");
+const assignmentIssuesItem = () => adminSubmenu().find((item) => item.label === "Assignment Issues");
 
 beforeEach(() => {
   vi.stubGlobal("route", (name: string) => `/${name}`);

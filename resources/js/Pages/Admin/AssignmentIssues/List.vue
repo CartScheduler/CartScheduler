@@ -91,9 +91,9 @@ const ariaSort = (column: SortColumn) => {
 </script>
 
 <template>
-  <PageHeader title="Assignment issues">
+  <PageHeader title="Assignment Issues">
     <div class="flex justify-between">
-      <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">Assignment issues</h2>
+      <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">Assignment Issues</h2>
       <BackButton class="mx-3" :href="route('admin.dashboard')" />
     </div>
   </PageHeader>
@@ -106,7 +106,7 @@ const ariaSort = (column: SortColumn) => {
 
     <p v-if="issues.length === 0" class="mt-6 font-medium" data-testid="no-issues">No assignment issues.</p>
 
-    <div v-else class="stacked-table mt-6" role="region" aria-label="Assignment issues" tabindex="0">
+    <div v-else class="stacked-table mt-6" role="region" aria-label="Assignment Issues" tabindex="0">
       <table class="w-full text-sm text-left">
         <thead class="border-b border-neutral-300/75 dark:border-neutral-700">
           <tr>

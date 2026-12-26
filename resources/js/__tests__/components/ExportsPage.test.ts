@@ -75,7 +75,7 @@ describe("Exports page", () => {
   it("offers every export", () => {
     renderExports();
 
-    for (const title of ["Reports", "Shift assignments", "Shift counts", "User availabilities"]) {
+    for (const title of ["Reports", "Shift Assignments", "Shift Counts", "User Availabilities"]) {
       expect(screen.getByRole("heading", { name: title })).toBeTruthy();
     }
   });
@@ -94,26 +94,26 @@ describe("Exports page", () => {
     // Without dates the server would only reject the request, so the page
     // does not offer the download in the first place.
     expect(downloadButtonFor("Reports").disabled).toBe(true);
-    expect(downloadButtonFor("Shift counts").disabled).toBe(true);
+    expect(downloadButtonFor("Shift Counts").disabled).toBe(true);
 
     await setDateRange();
 
     expect(downloadButtonFor("Reports").disabled).toBe(false);
-    expect(downloadButtonFor("Shift counts").disabled).toBe(false);
+    expect(downloadButtonFor("Shift Counts").disabled).toBe(false);
   });
 
   it("leaves the availability export alone, because it has no period", () => {
     renderExports();
 
     // Availabilities are what people have set now, not a span of time.
-    expect(downloadButtonFor("User availabilities").disabled).toBe(false);
+    expect(downloadButtonFor("User Availabilities").disabled).toBe(false);
   });
 
   it("puts the chosen range on a date-range download", async () => {
     renderExports();
     await setDateRange();
 
-    await fireEvent.click(downloadButtonFor("Shift assignments"));
+    await fireEvent.click(downloadButtonFor("Shift Assignments"));
 
     expect(navigatedTo).toBe(
       "https://carts.test/admin/exports/shift-assignments?start_date=2026-01-01&end_date=2026-01-31",
@@ -124,7 +124,7 @@ describe("Exports page", () => {
     renderExports();
     await setDateRange();
 
-    await fireEvent.click(downloadButtonFor("User availabilities"));
+    await fireEvent.click(downloadButtonFor("User Availabilities"));
 
     expect(navigatedTo).toBe("https://carts.test/admin/exports/user-availabilities");
   });

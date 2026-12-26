@@ -25,19 +25,19 @@ const EXPORTS: Export[] = [
   },
   {
     routeName: "admin.exports.shift-assignments",
-    title: "Shift assignments",
+    title: "Shift Assignments",
     description: "Volunteer shift assignments for the selected date range.",
     needsDateRange: true,
   },
   {
     routeName: "admin.exports.shift-counts",
-    title: "Shift counts",
+    title: "Shift Counts",
     description: "Number of shifts per volunteer for the selected date range.",
     needsDateRange: true,
   },
   {
     routeName: "admin.exports.user-availabilities",
-    title: "User availabilities",
+    title: "User Availabilities",
     description: "Volunteer availability preferences.",
     needsDateRange: false,
   },

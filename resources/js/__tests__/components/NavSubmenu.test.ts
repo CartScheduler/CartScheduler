@@ -65,7 +65,7 @@ describe("NavSubmenu", () => {
     const { container } = renderSubmenu({
       ...item,
       submenu: [
-        { label: "Assignment issues", href: "/admin/assignment-issues", routeName: "admin.assignment-issues", badge: 4 },
+        { label: "Assignment Issues", href: "/admin/assignment-issues", routeName: "admin.assignment-issues", badge: 4 },
         ...item.submenu,
       ],
     });
@@ -79,12 +79,12 @@ describe("NavSubmenu", () => {
     const { container } = renderSubmenu({
       ...item,
       submenu: [
-        { label: "Assignment issues", href: "/admin/assignment-issues", routeName: "admin.assignment-issues", badge: 0 },
+        { label: "Assignment Issues", href: "/admin/assignment-issues", routeName: "admin.assignment-issues", badge: 0 },
       ],
     });
 
     const link = container.querySelector("a[href='/admin/assignment-issues']") as HTMLElement;
-    expect(link.textContent?.trim()).toBe("Assignment issues");
+    expect(link.textContent?.trim()).toBe("Assignment Issues");
     expect(link.querySelector("[aria-label$='open']")).toBeNull();
   });
 
@@ -92,7 +92,7 @@ describe("NavSubmenu", () => {
     const { container, getByTestId } = renderSubmenu({
       ...item,
       submenu: [
-        { label: "Assignment issues", icon: "iconify", href: "/admin/assignment-issues", routeName: "admin.assignment-issues", badge: 4 },
+        { label: "Assignment Issues", icon: "iconify", href: "/admin/assignment-issues", routeName: "admin.assignment-issues", badge: 4 },
       ],
     }, true);
 
@@ -106,7 +106,7 @@ describe("NavSubmenu", () => {
     const { container, queryByTestId } = renderSubmenu({
       ...item,
       submenu: [
-        { label: "Assignment issues", icon: "iconify", href: "/admin/assignment-issues", routeName: "admin.assignment-issues", badge: 0 },
+        { label: "Assignment Issues", icon: "iconify", href: "/admin/assignment-issues", routeName: "admin.assignment-issues", badge: 0 },
       ],
     }, true);
 
