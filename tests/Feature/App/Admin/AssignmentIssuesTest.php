@@ -167,6 +167,7 @@ test('the admin page lists issues with their details, nearest first', function (
             ->where('issues.0.volunteer_email', 'jane@example.test')
             ->where('issues.0.volunteer_phone', '0400 000 000')
             ->where('issues.0.location_name', 'Main Street')
+            ->has('issues.0.shift_id')
             ->where('issues.0.reason', 'holiday')
             ->where('issues.0.holiday_start', '2023-01-09')
             ->where('issues.0.holiday_end', '2023-01-17')

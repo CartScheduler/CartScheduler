@@ -2,7 +2,7 @@
 import { router, usePage } from "@inertiajs/vue3";
 import axios, { isAxiosError } from "axios";
 import { useConfirm } from "primevue";
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, nextTick, onMounted, reactive, ref, useTemplateRef, watch } from "vue";
 import useLocationFilter from "@/Composables/useLocationFilter";
 import useToast from "@/Composables/useToast";
 import MoveUserField from "@/Pages/Admin/Dashboard/MoveUserField.vue";
@@ -15,9 +15,11 @@ import type { Ref } from "vue";
 import type { Location, Shift } from "@/Composables/useLocationFilter";
 import type { Selection } from "@/Pages/Admin/Dashboard/MoveUserField.vue";
 
-const { openOnDate = null } = defineProps<{
+const { openOnDate = null, openOnAssignment = null } = defineProps<{
   /** The day to open on (YYYY-MM-DD), from `?date=` on the dashboard URL; the server has already checked it. */
   openOnDate?: string | null;
+  /** An assignment on that day to open and highlight, e.g. from the Assignment issues page. */
+  openOnAssignment?: { shiftId: number; volunteerId: number } | null;
 }>();
 
 const toast = useToast();
@@ -303,13 +305,49 @@ const locationClasses = (location: Location) => location.freeShifts
 
 const accordionExpandIndex = ref<number | undefined>(undefined);
 
-onMounted(() => {
-  void getShifts();
+/** Highlighted until another day is chosen, so it stays while the volunteer is being replaced. */
+const highlighted = ref(openOnAssignment);
+watch(date, () => {
+  highlighted.value = null;
+});
+
+const isHighlighted = (shift: Shift, volunteer: App.Data.UserData | null) =>
+  !!volunteer && highlighted.value?.shiftId === shift.id && highlighted.value.volunteerId === volunteer.id;
+
+const root = useTemplateRef<HTMLElement>("root");
+
+/** How long an accordion panel takes to open: see AccordionPanel. Before that the page may be too short to scroll. */
+const PANEL_OPENS_IN_MS = 500;
+
+/**
+ * Opens the highlighted volunteer's location and brings them into view. Does nothing if they have left the shift
+ * since the link was made; the dashboard is then simply on the right day.
+ */
+const showHighlighted = async () => {
+  const location = locations.value.find(({ filterShifts }) =>
+    filterShifts?.some((shift) => shift.volunteers.some((volunteer) => isHighlighted(shift, volunteer))));
+  if (!location) {
+    return;
+  }
+  accordionExpandIndex.value = location.id;
+  await nextTick();
+  setTimeout(() => {
+    const row = root.value?.querySelector<HTMLElement>("[data-highlighted]");
+    row?.scrollIntoView({ block: "center" });
+    row?.focus({ preventScroll: true });
+  }, PANEL_OPENS_IN_MS);
+};
+
+onMounted(async () => {
+  await getShifts();
+  if (highlighted.value) {
+    await showHighlighted();
+  }
 });
 </script>
 
 <template>
-  <div class="grid gap-3 grid-cols-1 sm:grid-cols-[20rem_3fr] sm:items-stretch">
+  <div ref="root" class="grid gap-3 grid-cols-1 sm:grid-cols-[20rem_3fr] sm:items-stretch">
     <div class="pb-3 md:pb-0">
       <DatePicker can-view-historical
                   v-model:date="date"
@@ -359,7 +397,12 @@ onMounted(() => {
                 <div v-for="(volunteer, index) in shift.volunteers"
                      :key="index"
                      class="p-2 border-b border-gray-400 transition duration-150 first:rounded-t-md last:rounded-b-md last:border-b-0 hover:ease-in"
-                     :class="rowClass(volunteer?.gender)">
+                     :class="[
+                       rowClass(volunteer?.gender),
+                       isHighlighted(shift, volunteer) ? 'outline outline-2 -outline-offset-2 outline-amber-500' : '',
+                     ]"
+                     :data-highlighted="isHighlighted(shift, volunteer) ? '' : undefined"
+                     :tabindex="isHighlighted(shift, volunteer) ? -1 : undefined">
                   <div v-if="volunteer" class="grid grid-cols-2 gap-1.5">
                     <div class="md:mr-3">
                       {{ volunteer.gender === "male" ? "Bro" : "Sis" }}
