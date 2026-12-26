@@ -51,7 +51,7 @@ watch(isNotMobile, () => {
       <BackButton class="mx-3" :href="route('dashboard')" />
     </div>
   </PageHeader>
-  <div class="mx-auto max-w-7xl py-10 sm:px-6 lg:px-8">
+  <div class="mx-auto max-w-7xl pb-10 sm:pt-10 sm:px-6 lg:px-8">
     <!--
       A phone gets an accordion, because all of this at once is a very long
       page and the headers work better as a contents list. Anything wider gets

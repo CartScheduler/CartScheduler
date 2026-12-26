@@ -29,7 +29,7 @@ onMounted(() => {
     </div>
   </PageHeader>
   <div>
-    <div class="max-w-7xl mx-auto py-10 sm:px-6 lg:px-8">
+    <div class="max-w-7xl mx-auto pb-10 sm:pt-10 sm:px-6 lg:px-8">
       <div>
         <ShowVacationsAvailabilityForm :vacations="vacations" class="mt-10 sm:mt-0"/>
 

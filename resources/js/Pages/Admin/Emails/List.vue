@@ -15,7 +15,7 @@ defineProps<{
       <BackButton class="mx-3" :href="route('admin.dashboard')" />
     </div>
   </PageHeader>
-  <div class="max-w-7xl mx-auto py-10 sm:px-6 lg:px-8">
+  <div class="max-w-7xl mx-auto pb-10 sm:pt-10 sm:px-6 lg:px-8">
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
       <Link v-for="template in templates"
             :key="template.id"

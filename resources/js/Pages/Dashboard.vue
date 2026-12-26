@@ -13,14 +13,16 @@ const showReportsModal = ref(false);
 
 <template>
   <PageHeader title="Dashboard">
-    <div class="flex flex-col justify-between w-full sm:flex-row">
+    <!-- The title is hidden on a phone, so without the button the layout hides the whole header there. -->
+    <div class="flex flex-col justify-between w-full sm:flex-row"
+         :data-empty-on-mobile="outstandingReportCount ? undefined : ''">
       <h2 class="hidden sm:block text-xl font-semibold leading-tight text-gray-800 dark:text-gray-200">Dashboard</h2>
       <div>
         <PButton v-if="outstandingReportCount"
                  :label="`${ outstandingReportCount } ${ reportsLabel } Outstanding`"
                  type="button"
                  severity="warn"
-                 class="mt-3 w-full font-bold sm:mt-0 sm:w-auto"
+                 class="w-full font-bold sm:w-auto"
                  @click="showReportsModal = true">
           <AnimatedBell :animate="outstandingReportCount > 1" :active="outstandingReportCount > 2" :speed="1" />
           {{ outstandingReportCount }} {{ reportsLabel }} Outstanding

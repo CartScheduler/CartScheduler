@@ -28,7 +28,7 @@ const newLocation: App.Data.LocationAdminData = {
     </div>
   </PageHeader>
   <div>
-    <div class="max-w-7xl mx-auto py-10 sm:px-6 lg:px-8">
+    <div class="max-w-7xl mx-auto pb-10 sm:pt-10 sm:px-6 lg:px-8">
       <LocationForm :location="newLocation" action="add" :max-volunteers="maxVolunteers" />
     </div>
   </div>
