@@ -108,7 +108,7 @@ const transitionDelayStyle = (index: number) => `animation-delay: -${(index * 0.
     </div>
   </PageHeader>
   <div ref="locationsRef"
-       class="mx-auto grid max-w-7xl grid-cols-1 content-start gap-4 py-10 sm:grid-cols-2 sm:px-6 md:grid-cols-3 lg:grid-cols-4"
+       class="mx-auto grid max-w-7xl grid-cols-1 content-start gap-4 pb-10 sm:grid-cols-2 sm:pt-10 sm:px-6 md:grid-cols-3 lg:grid-cols-4"
        :class="{ '!gap-4': isSortingMode }">
     <div v-for="(location, idx) in locations"
          :key="location.id || location.name"

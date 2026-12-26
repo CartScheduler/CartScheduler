@@ -116,6 +116,25 @@ test('one week only retrieve approved shifts after set time', function () {
         ->assertJsonHasKeys('freeShifts', '2023-02-25', '2023-03-05');
 });
 
+test('a volunteer is not sent their own shifts before those dates are released', function () {
+    $this->setConfig(1, DBPeriod::Week, false, 'MON', '12:00');
+    $volunteer = User::factory()->enabled()->create();
+    $shift = Shift::factory()->everyDay9am()->for(Location::factory()->allPublishers())->create();
+    // Monday 9 January is release day. Before 12:00 the released dates end on Sunday 15, and after it on Sunday 22.
+    foreach (['2023-01-15', '2023-01-16', '2023-01-22', '2023-01-23'] as $date) {
+        ShiftUser::factory()->create(['user_id' => $volunteer->id, 'shift_id' => $shift->id, 'shift_date' => $date]);
+    }
+
+    $this->travelTo('2023-01-09 11:59:00');
+    $before = $this->actingAs($volunteer)->getJson('/shifts/2023-01-09')->assertSuccessful();
+
+    $this->travelTo('2023-01-09 12:00:00');
+    $after = $this->getJson('/shifts/2023-01-09')->assertSuccessful();
+
+    expect(array_keys($before->json('shifts')))->toBe(['2023-01-15'])
+        ->and(array_keys($after->json('shifts')))->toBe(['2023-01-15', '2023-01-16', '2023-01-22']);
+});
+
 test('user cannot retrieve shifts before today', function () {
     $this->setConfig(1, DBPeriod::Month, false, 'MON', '12:00');
 

@@ -106,6 +106,15 @@ describe("Assignment issues page", () => {
     expect(screen.getByText("Nobody")).toBeTruthy();
   });
 
+  it("labels each value, for the cards that replace the table's columns on a phone", () => {
+    renderList([issue()]);
+
+    const row = screen.getByTestId("assignment-issue");
+    const labels = Array.from(row.querySelectorAll("td[data-label]"), (cell) => cell.getAttribute("data-label"));
+    expect(labels).toEqual(["Location", "Volunteer", "Reason", "Assigned", "Also on this shift"]);
+    expect(within(row).getByRole("rowheader").textContent).toContain("Tue 10 Jan 2023");
+  });
+
   it("links each issue to the admin dashboard on the shift date", () => {
     renderList([issue(), issue({ id: 2, shift_date: "2023-01-16" })]);
 
