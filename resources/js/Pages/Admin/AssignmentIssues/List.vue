@@ -153,9 +153,7 @@ const ariaSort = (column: SortColumn) => {
             </td>
             <td class="py-3 pe-4" data-label="Reason">
               <div v-if="holidayRange(issue)" class="font-semibold leading-tight">{{ holidayRange(issue) }}</div>
-              <div class="leading-tight">
-                {{ issue.holiday_description ? `${issue.reason_label}: ${issue.holiday_description}` : issue.reason_label }}
-              </div>
+              <div class="leading-tight">{{ issue.holiday_description || issue.reason_label }}</div>
             </td>
             <td class="py-3 pe-4" data-label="Assigned" data-testid="provenance">{{ provenance(issue) }}</td>
             <td class="py-3 pe-4" data-label="Also on this shift">

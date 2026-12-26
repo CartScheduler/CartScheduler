@@ -80,7 +80,7 @@ describe("Assignment issues page", () => {
     expect(row.getByText("Main Street")).toBeTruthy();
     expect(row.getByText("Jane Holiday")).toBeTruthy();
     expect(row.getByText(HOLIDAY_RANGE)).toBeTruthy();
-    expect(row.getByText("Holiday: Trip north")).toBeTruthy();
+    expect(row.getByText("Trip north")).toBeTruthy();
     expect(row.getByText("0400 000 000").getAttribute("href")).toBe("tel:0400 000 000");
     expect(row.getByText("jane@example.test").getAttribute("href")).toBe("mailto:jane@example.test");
     expect(row.getByTestId("provenance").textContent).toBe("Admin (Admin Person)");
@@ -105,7 +105,7 @@ describe("Assignment issues page", () => {
     expect(screen.getByTestId("provenance").textContent).toBe("Admin");
   });
 
-  it("shows only the reason when the holiday has no description", () => {
+  it("falls back to the reason when the holiday has no description", () => {
     renderList([issueWithout("holiday_description")]);
 
     expect(screen.getByText("Holiday", { selector: "td div" })).toBeTruthy();
