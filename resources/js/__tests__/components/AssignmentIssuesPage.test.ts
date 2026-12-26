@@ -105,10 +105,10 @@ describe("Assignment issues page", () => {
     expect(screen.getByTestId("provenance").textContent).toBe("Admin");
   });
 
-  it("falls back to the reason when the holiday has no description", () => {
+  it("shows N/A when the holiday has no description", () => {
     renderList([issueWithout("holiday_description")]);
 
-    expect(screen.getByText("Holiday", { selector: "td div" })).toBeTruthy();
+    expect(screen.getByText("N/A")).toBeTruthy();
   });
 
   it("leaves the volunteer's name out when they booked the shift themselves", () => {
