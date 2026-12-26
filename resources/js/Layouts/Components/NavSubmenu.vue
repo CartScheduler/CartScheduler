@@ -112,21 +112,28 @@ onUnmounted(() => {
           ref="submenu"
           :id
           :class="[ popUpPosition === 'start' ? 'sm:absolute sm:left-0' : 'sm:absolute sm:right-0' ]"
-          class="overflow-hidden flex flex-col gap-1 ps-4 sm:px-1 sm:py-1 sm:mt-2 sm:min-w-48 sm:z-50 sm:bg-white/70 sm:rounded-md sm:ring-1 sm:ring-black sm:ring-opacity-5 sm:shadow-md sm:origin-top-right sm:dark:bg-neutral-700/60 sm:backdrop-blur-sm sm:focus:outline-none">
+          class="overflow-hidden flex flex-col gap-1 sm:px-1 sm:py-1 sm:mt-2 sm:min-w-48 sm:z-50 sm:bg-white/70 sm:rounded-md sm:ring-1 sm:ring-black sm:ring-opacity-5 sm:shadow-md sm:origin-top-right sm:dark:bg-neutral-700/60 sm:backdrop-blur-sm sm:focus:outline-none">
         <li v-for="subItem in submenuItems"
             :key="subItem.label">
           <Link v-if="subItem.href"
                 :href="subItem.href"
-                class="flex items-center py-2 text-base font-medium rounded-md transition-colors duration-150 ease-in-out !text-current text-nowrap"
+                class="flex items-center px-3 py-2 text-base font-medium rounded-md transition-colors duration-150 ease-in-out !text-current"
                 :class="[
-                  { 'px-3': !showAsInline },
+                  { 'text-nowrap': !showAsInline },
                   isActive(subItem.routeName)
                     ? '!font-bold underline underline-offset-4 decoration-dashed after:iconify after:mdi--chevron-left'
-                    : 'dark: hover:bg-neutral-200 dark:hover:bg-neutral-700'
+                    : 'hover:bg-neutral-200 dark:hover:bg-neutral-700'
                 ]">
-            <span v-if="subItem.icon" :class="subItem.icon" class="text-xs me-1" />
+            <span v-if="subItem.icon" class="relative me-1 inline-flex shrink-0 text-xs">
+              <span :class="subItem.icon" />
+              <!-- The phone menu has no room for the count, so a dot stands in for it. -->
+              <span v-if="showAsInline && subItem.badge"
+                    class="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-amber-500 ring-2 ring-neutral-50 dark:ring-panel-dark"
+                    data-testid="badge-dot" />
+            </span>
             {{ subItem.label }}
-            <WarningBadge v-if="subItem.badge" class="ms-2" :label="subItem.badge" :show-icon="false" :aria-label="`${subItem.badge} open`" />
+            <span v-if="showAsInline && subItem.badge" class="sr-only">({{ subItem.badge }} open)</span>
+            <WarningBadge v-if="!showAsInline && subItem.badge" class="ms-2" :label="subItem.badge" :show-icon="false" :aria-label="`${subItem.badge} open`" />
           </Link>
           <div v-if="subItem.command"
                @click="() => { subItem.command && subItem.command(); }"

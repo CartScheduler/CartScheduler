@@ -21,7 +21,7 @@ const listRouteAction = () => {
       <BackButton class="mx-3" outline @click.prevent="listRouteAction" />
     </div>
   </PageHeader>
-  <div class="max-w-7xl mx-auto py-10 sm:px-6 lg:px-8 flex flex-col gap-6">
+  <div class="max-w-7xl mx-auto pb-10 sm:pt-10 sm:px-6 lg:px-8 flex flex-col gap-6">
     <ShiftReminderSettingsForm v-if="reminderSettings" :settings="reminderSettings" />
     <EmailTemplateForm :template="template"
                        :send-preview="sendPreview"

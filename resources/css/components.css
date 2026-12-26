@@ -194,6 +194,74 @@
         @apply list-decimal;
     }
 
+    /* A table that becomes a list of cards when its own box is too narrow for the
+       columns. Each row's `th` is the card's heading, and each `td` shows its
+       `data-label`, because the header row is hidden. A cell without a label, such
+       as the actions, takes the full width. `relative` keeps `sr-only` text, which
+       is absolutely positioned, inside the scroller: outside it, the text widens
+       the whole page. */
+    .stacked-table {
+        position: relative;
+        overflow-x: auto;
+        container-type: inline-size;
+
+        @container (width < 48rem) {
+            table, tbody, tr, th, td {
+                display: block;
+            }
+
+            thead {
+                display: none;
+            }
+
+            tbody {
+                @apply space-y-4;
+            }
+
+            tr {
+                @apply std-border rounded-md border bg-white p-4 dark:bg-sub-panel-dark;
+            }
+
+            tbody th {
+                @apply mb-2 border-b std-border p-0 pb-2 text-base;
+            }
+
+            td {
+                @apply p-0 py-1.5 text-start;
+                overflow-wrap: anywhere;
+            }
+
+            td[data-label] {
+                display: grid;
+                grid-template-columns: 6.5rem minmax(0, 1fr);
+                column-gap: 0.75rem;
+
+                &::before {
+                    content: attr(data-label);
+                    grid-row: 1 / span 5;
+                    @apply text-neutral-500 dark:text-neutral-400;
+                }
+
+                > * {
+                    grid-column: 2;
+                    justify-self: start;
+                }
+            }
+        }
+    }
+
+    /* Page titles are smaller on a phone, so the page itself starts higher up. */
+    @media (width < theme(screens.sm)) {
+        #page-header h2 {
+            @apply self-center text-xl leading-tight;
+            text-wrap: balance;
+        }
+
+        #page-header .p-button {
+            @apply py-1;
+        }
+    }
+
     .page-grid {
         display: grid;
         grid-template-columns: minmax(0, theme(screens.xl));

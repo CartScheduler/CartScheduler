@@ -69,7 +69,7 @@ onMounted(() => {
 
       <!-- Page Heading -->
       <header id="page-header"
-              class="page-grid border-b border-neutral-200 px-4 py-6 text-neutral-900 xl:px-0 dark:border-b dark:border-neutral-700/85 dark:text-neutral-100">
+              class="page-grid border-b border-neutral-200 px-4 py-3 text-neutral-900 max-sm:has-[[data-empty-on-mobile]]:hidden sm:py-6 xl:px-0 dark:border-b dark:border-neutral-700/85 dark:text-neutral-100">
         <slot name="header" />
       </header>
 

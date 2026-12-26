@@ -91,13 +91,13 @@ const ariaSort = (column: SortColumn) => {
 </script>
 
 <template>
-  <PageHeader title="Assignment issues">
+  <PageHeader title="Assignment Issues">
     <div class="flex justify-between">
-      <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">Assignment issues</h2>
+      <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">Assignment Issues</h2>
       <BackButton class="mx-3" :href="route('admin.dashboard')" />
     </div>
   </PageHeader>
-  <div class="bg-panel dark:bg-panel-dark border border-neutral-300/75 dark:border-neutral-800 sm:rounded-lg sm:p-6">
+  <div class="bg-panel dark:bg-panel-dark border-neutral-300/75 dark:border-neutral-800 sm:border sm:rounded-lg sm:p-6">
     <p class="text-sm text-gray-600 dark:text-gray-400">
       Volunteers who are assigned to a shift they can no longer do. Assign a replacement on the dashboard;
       an issue leaves this list once the volunteer is removed from the shift, or their holiday changes.
@@ -106,7 +106,7 @@ const ariaSort = (column: SortColumn) => {
 
     <p v-if="issues.length === 0" class="mt-6 font-medium" data-testid="no-issues">No assignment issues.</p>
 
-    <div v-else class="mt-6 overflow-x-auto">
+    <div v-else class="stacked-table mt-6" role="region" aria-label="Assignment Issues" tabindex="0">
       <table class="w-full text-sm text-left">
         <thead class="border-b border-neutral-300/75 dark:border-neutral-700">
           <tr>
@@ -132,22 +132,22 @@ const ariaSort = (column: SortColumn) => {
         </thead>
         <tbody class="divide-y divide-neutral-300/75 dark:divide-neutral-800">
           <tr v-for="issue in sortedIssues" :key="issue.id" class="align-top" data-testid="assignment-issue">
-            <td class="py-3 pe-4 whitespace-nowrap">
+            <th scope="row" class="py-3 pe-4 font-normal whitespace-nowrap">
               <div class="font-semibold">{{ formatDate(issue.shift_date) }}</div>
               <div>{{ formatTime(issue.start_time) }} – {{ formatTime(issue.end_time) }}</div>
-            </td>
-            <td class="py-3 pe-4">{{ issue.location_name }}</td>
-            <td class="py-3 pe-4">
+            </th>
+            <td class="py-3 pe-4" data-label="Location">{{ issue.location_name }}</td>
+            <td class="py-3 pe-4" data-label="Volunteer">
               <div class="font-semibold">{{ issue.volunteer_name }}</div>
               <div><a :href="`tel:${issue.volunteer_phone}`">{{ issue.volunteer_phone }}</a></div>
               <div><a :href="`mailto:${issue.volunteer_email}`">{{ issue.volunteer_email }}</a></div>
             </td>
-            <td class="py-3 pe-4">
+            <td class="py-3 pe-4" data-label="Reason">
               <WarningBadge :label="holidayRange(issue) ? `${issue.reason_label}: ${holidayRange(issue)}` : issue.reason_label" />
               <div v-if="issue.holiday_description" class="mt-1 italic">{{ issue.holiday_description }}</div>
             </td>
-            <td class="py-3 pe-4" data-testid="provenance">{{ provenance(issue) }}</td>
-            <td class="py-3 pe-4">
+            <td class="py-3 pe-4" data-label="Assigned" data-testid="provenance">{{ provenance(issue) }}</td>
+            <td class="py-3 pe-4" data-label="Also on this shift">
               {{ issue.other_volunteers.length ? issue.other_volunteers.join(", ") : "Nobody" }}
             </td>
             <td class="py-3 text-right">
