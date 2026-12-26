@@ -94,7 +94,7 @@ const stubs = {
     template: "<div data-testid='date-picker' :data-ready='String(isReady)' />",
   },
   ComponentSpinner: { template: "<div><slot /></div>" },
-  Accordion: { template: "<div><slot /></div>" },
+  Accordion: { props: ["modelValue"], template: "<div data-testid='accordion' :data-open='modelValue'><slot /></div>" },
   AccordionPanel: { template: "<div><slot name='title' /><slot /></div>" },
   MoveUserField: { template: "<div />" },
   // Stands in for the volunteer picker: one button per payload it should emit.
@@ -121,7 +121,12 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 /** Lets queued promise callbacks run without leaning on timers. */
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-const renderManagement = async (props: { openOnDate?: string | null } = {}) => {
+type ManagementProps = {
+  openOnDate?: string | null;
+  openOnAssignment?: { shiftId: number; volunteerId: number } | null;
+};
+
+const renderManagement = async (props: ManagementProps = {}) => {
   const utils = render(CartReservationManagement, {
     props,
     global: { directives: { tooltip: () => {} }, stubs },
@@ -351,5 +356,48 @@ describe("CartReservationManagement: assignment issue counts", () => {
     await flush();
 
     expect(routerReload).not.toHaveBeenCalled();
+  });
+});
+
+describe("CartReservationManagement: opening on an assignment", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    HTMLElement.prototype.scrollIntoView = vi.fn();
+  });
+
+  const highlightedRow = (container: Element) => container.querySelector<HTMLElement>("[data-highlighted]");
+
+  it("opens the location, and highlights and focuses the volunteer", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    try {
+      const view = render(CartReservationManagement, {
+        props: { openOnDate: "2030-01-01", openOnAssignment: { shiftId: 5, volunteerId: 31 } },
+        global: { directives: { tooltip: () => {} }, stubs },
+      });
+      // Past the panel opening, but not the second after which the loading spinner shows.
+      await vi.advanceTimersByTimeAsync(600);
+
+      expect(screen.getByTestId("accordion").dataset["open"]).toBe("7");
+      const row = highlightedRow(view.container);
+      expect(row?.textContent).toContain("Alice Volunteer");
+      expect(row?.scrollIntoView).toHaveBeenCalledOnce();
+      expect(document.activeElement).toBe(row);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("only shows the day when the volunteer is no longer on the shift", async () => {
+    const { container } = await renderManagement({ openOnDate: "2030-01-01", openOnAssignment: { shiftId: 5, volunteerId: 99 } });
+
+    expect(screen.getByTestId("accordion").dataset["open"]).toBeUndefined();
+    expect(highlightedRow(container)).toBeNull();
+  });
+
+  it("highlights nobody when opened normally", async () => {
+    const { container } = await renderManagement();
+
+    expect(screen.getByTestId("accordion").dataset["open"]).toBeUndefined();
+    expect(highlightedRow(container)).toBeNull();
   });
 });

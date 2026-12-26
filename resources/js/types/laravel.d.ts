@@ -14,6 +14,7 @@ declare namespace App.Data {
     shift_date: string;
     start_time: TwentyFourHourTime;
     end_time: TwentyFourHourTime;
+    shift_id: number;
     location_name: string;
     volunteer_id: number;
     volunteer_name: string;

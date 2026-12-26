@@ -22,6 +22,8 @@ class AdminDashboardController extends Controller
 {
     private const string OPEN_ON_DATE_KEY = 'admin_dashboard_open_on_date';
 
+    private const string OPEN_ON_ASSIGNMENT_KEY = 'admin_dashboard_open_on_assignment';
+
     public function __invoke(
         Request $request,
         GetShiftFilledData $shiftFilledData,
@@ -38,6 +40,7 @@ class AdminDashboardController extends Controller
         return Inertia::render('Admin/Dashboard', [
             'assignmentIssues' => $settings->enableUserAvailability ? $getHolidayAssignmentIssues->counts() : null,
             'openOnDate' => $request->session()->get(self::OPEN_ON_DATE_KEY),
+            'openOnAssignment' => $request->session()->get(self::OPEN_ON_ASSIGNMENT_KEY),
             // Live (uncached) so failures and queue problems show straight away.
             'notificationStats' => $canEditSettings ? app(GetNotificationStats::class)->execute() : null,
             'queueStatus' => $canEditSettings ? app(GetQueueStatus::class)->execute() : null,
@@ -65,17 +68,31 @@ class AdminDashboardController extends Controller
     }
 
     /**
-     * `?date=YYYY-MM-DD` opens the dashboard on that day, e.g. from the Assignment issues page. The date is flashed
-     * and the browser sent to the plain dashboard URL, so the parameter never enters the browser history: a refresh
+     * `?date=YYYY-MM-DD` opens the dashboard on that day, e.g. from the Assignment issues page. With `&shift=` and
+     * `&volunteer=` (their ids) it also opens that shift and highlights the volunteer. These are flashed and the browser sent to the plain dashboard URL, so the parameters never enter the browser history: a refresh
      * opens on today, Back returns to the previous page, and the deferred props are requested once, from the final
      * URL. Changing the URL on the client raced the deferred-props request and added history entries.
      */
     private function redirectWithoutDate(Request $request): RedirectResponse
     {
-        $redirect = redirect()->route('admin.dashboard', $request->except('date'));
+        $redirect = redirect()->route('admin.dashboard', $request->except('date', 'shift', 'volunteer'));
 
-        return Validator::make($request->only('date'), ['date' => ['string', 'date_format:Y-m-d']])->passes()
-            ? $redirect->with(self::OPEN_ON_DATE_KEY, $request->string('date')->toString())
+        if (Validator::make($request->only('date'), ['date' => ['string', 'date_format:Y-m-d']])->fails()) {
+            return $redirect;
+        }
+
+        $redirect->with(self::OPEN_ON_DATE_KEY, $request->string('date')->toString());
+
+        $assignment = Validator::make($request->only('shift', 'volunteer'), [
+            'shift' => ['required', 'integer'],
+            'volunteer' => ['required', 'integer'],
+        ]);
+
+        return $assignment->passes()
+            ? $redirect->with(self::OPEN_ON_ASSIGNMENT_KEY, [
+                'shiftId' => $request->integer('shift'),
+                'volunteerId' => $request->integer('volunteer'),
+            ])
             : $redirect;
     }
 }
