@@ -37,7 +37,7 @@ const submit = () => {
 </script>
 
 <template>
-  <Head title="Two-factor Authentication" />
+  <Head title="Two Factor Authentication" />
 
   <div class="mb-4 text-sm text-gray-600">
     <template v-if="!recovery">

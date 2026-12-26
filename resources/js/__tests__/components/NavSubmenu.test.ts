@@ -35,8 +35,8 @@ const item: MenuItem & { submenu: MenuItem[] } = {
   ],
 };
 
-const renderSubmenu = (menuItem = item) => render(NavSubmenu, {
-  props: { item: menuItem, popUpPosition: "start" },
+const renderSubmenu = (menuItem = item, showAsInline = false) => render(NavSubmenu, {
+  props: { item: menuItem, popUpPosition: "start", showAsInline },
   global: {
     stubs: {
       NavMenuTransition: { template: "<div><slot /></div>" },
@@ -65,7 +65,7 @@ describe("NavSubmenu", () => {
     const { container } = renderSubmenu({
       ...item,
       submenu: [
-        { label: "Assignment issues", href: "/admin/assignment-issues", routeName: "admin.assignment-issues", badge: 4 },
+        { label: "Assignment Issues", href: "/admin/assignment-issues", routeName: "admin.assignment-issues", badge: 4 },
         ...item.submenu,
       ],
     });
@@ -79,12 +79,38 @@ describe("NavSubmenu", () => {
     const { container } = renderSubmenu({
       ...item,
       submenu: [
-        { label: "Assignment issues", href: "/admin/assignment-issues", routeName: "admin.assignment-issues", badge: 0 },
+        { label: "Assignment Issues", href: "/admin/assignment-issues", routeName: "admin.assignment-issues", badge: 0 },
       ],
     });
 
     const link = container.querySelector("a[href='/admin/assignment-issues']") as HTMLElement;
-    expect(link.textContent?.trim()).toBe("Assignment issues");
+    expect(link.textContent?.trim()).toBe("Assignment Issues");
     expect(link.querySelector("[aria-label$='open']")).toBeNull();
+  });
+
+  it("shows a dot instead of the count in the phone menu, and still tells screen readers the number", () => {
+    const { container, getByTestId } = renderSubmenu({
+      ...item,
+      submenu: [
+        { label: "Assignment Issues", icon: "iconify", href: "/admin/assignment-issues", routeName: "admin.assignment-issues", badge: 4 },
+      ],
+    }, true);
+
+    const link = container.querySelector("a[href='/admin/assignment-issues']") as HTMLElement;
+    expect(getByTestId("badge-dot")).toBeTruthy();
+    expect(link.querySelector("[data-status='warning']")).toBeNull();
+    expect(link.querySelector(".sr-only")?.textContent).toBe("(4 open)");
+  });
+
+  it("shows no dot in the phone menu when there is nothing open", () => {
+    const { container, queryByTestId } = renderSubmenu({
+      ...item,
+      submenu: [
+        { label: "Assignment Issues", icon: "iconify", href: "/admin/assignment-issues", routeName: "admin.assignment-issues", badge: 0 },
+      ],
+    }, true);
+
+    expect(queryByTestId("badge-dot")).toBeNull();
+    expect(container.querySelector(".sr-only")).toBeNull();
   });
 });

@@ -73,8 +73,10 @@ watch(() => props.active, (active) => {
         </div>
       </div>
 
+      <!-- Not on a phone: there the page scrolls, and a drag handle is more puzzling than useful. `touch-none`
+        stops a tablet scrolling the page instead of dragging. -->
       <button type="button"
-              class="flex h-4 shrink-0 items-center justify-center bg-sub-panel dark:bg-sub-panel-dark border-t std-border cursor-ns-resize hover:bg-neutral-200 dark:hover:bg-slate-700"
+              class="flex h-4 shrink-0 touch-none max-sm:hidden items-center justify-center bg-sub-panel dark:bg-sub-panel-dark border-t std-border cursor-ns-resize hover:bg-neutral-200 dark:hover:bg-slate-700"
               aria-label="Resize preview"
               @pointerdown="onResizePointerDown">
         <span class="block w-8 h-1 rounded-full bg-neutral-400 dark:bg-neutral-500" />

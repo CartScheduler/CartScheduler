@@ -28,7 +28,7 @@ const { closeNav } = useNavEvents();
           :class="[
             isActive
               ? '!font-bold underline underline-offset-4 decoration-dashed after:iconify after:mdi--chevron-left'
-              : 'hover:bg-neutral-200 dark:hover:bg-neutral-700 after:inline-block after:size-5'
+              : 'hover:bg-neutral-200 dark:hover:bg-neutral-700 sm:after:inline-block sm:after:size-5'
           ]"
           @click="closeNav()">
       <span v-if="item.icon" :class="item.icon" class="text-xs me-1"/>

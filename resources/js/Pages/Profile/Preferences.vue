@@ -16,7 +16,7 @@ const isNotMobile = breakpoints.greaterOrEqual("sm");
     </div>
   </PageHeader>
 
-  <div class="mx-auto max-w-7xl py-10 sm:px-6 lg:px-8">
+  <div class="max-w-7xl pb-10 max-sm:-mx-4 sm:mx-auto sm:px-6 sm:pt-10 lg:px-8">
     <!--
       Everything here changes how the dashboard behaves on a phone, so the menu
       entry that leads to this page is hidden above `sm`. Someone can still

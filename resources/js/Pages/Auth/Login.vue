@@ -65,7 +65,7 @@ if (import.meta.env.DEV) {
 </script>
 
 <template>
-  <Head title="Log in" />
+  <Head title="Log In" />
 
   <div v-if="failureMessage" role="alert">
     <div class="font-medium my-3 text-center text-red-600">
