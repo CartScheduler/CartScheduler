@@ -14,6 +14,7 @@ const Labels = {
   MobilePhone: "Phone",
   WeeksPerMonth: "Weeks/Month",
   LastLocation: "Last Location",
+  PreferredLocations: "Preferred Locations",
   Comments: "Comments",
 } as const;
 
@@ -30,6 +31,7 @@ export type LocalStore = {
     birthYear: { label: typeof Labels.BirthYear; value: boolean };
     mobilePhone: { label: typeof Labels.MobilePhone; value: boolean };
     lastLocation: { label: typeof Labels.LastLocation; value: boolean };
+    preferredLocations: { label: typeof Labels.PreferredLocations; value: boolean };
     comments: { label: typeof Labels.Comments; value: boolean };
     weeksPerMonth: { label: typeof Labels.WeeksPerMonth; value: boolean };
   };
@@ -58,6 +60,7 @@ const defaults: LocalStore = {
     birthYear: { label: Labels.BirthYear, value: false },
     mobilePhone: { label: Labels.MobilePhone, value: false },
     lastLocation: { label: Labels.LastLocation, value: false },
+    preferredLocations: { label: Labels.PreferredLocations, value: false },
     comments: { label: Labels.Comments, value: false },
     weeksPerMonth: { label: Labels.WeeksPerMonth, value: false },
   },

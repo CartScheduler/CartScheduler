@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePage } from "@inertiajs/vue3";
 import { templateRef } from "@vueuse/core";
 import { computed, inject } from "vue";
 import { useGlobalState, columnFilterOrder } from "@/store";
@@ -7,9 +8,11 @@ import type { LocalStore } from "@/store";
 
 const state = useGlobalState();
 const enableUserAvailability = inject(EnableUserAvailability);
+const canChooseLocations = !!usePage().props.enableUserLocationChoices;
 
 const options = computed(() => columnFilterOrder
   .filter((key) => enableUserAvailability || key !== "weeksPerMonth")
+  .filter((key) => canChooseLocations || key !== "preferredLocations")
   .map((key) => ({
     key,
     name: state.value.columnFilters[key].label,

@@ -5,6 +5,7 @@ namespace App\Data;
 use App\Enums\Appointment;
 use App\Enums\MaritalStatus;
 use App\Enums\ServingAs;
+use Illuminate\Support\Collection;
 use Spatie\LaravelData\Attributes\MapInputName;
 use Spatie\LaravelData\Data;
 use Spatie\LaravelData\Optional;
@@ -48,5 +49,7 @@ class ExtendedUserData extends Data
         #[MapInputName('comments')]
         public string|Optional $availability_comments,
         public bool|Optional $is_on_holiday,
+        /** @var Collection<IdAndNameData> */
+        public Collection|Optional $roster_locations,
     ) {}
 }

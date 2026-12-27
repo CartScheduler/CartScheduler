@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePage } from "@inertiajs/vue3";
 import { format } from "date-fns";
 import { Menu as VMenu } from "floating-vue";
 import { computed, inject, onBeforeMount, reactive, ref } from "vue";
@@ -41,6 +42,7 @@ const mainFilters = reactive({
   doHidePublishers: false, // filter by publishers that have appointments
   doShowOnlyElders: false,
   doShowOnlyMinisterialServants: false,
+  doShowOnlyThoseWhoChoseLocation: true, // the server ignores this while location choices are turned off
 });
 
 const state = useGlobalState();
@@ -57,6 +59,7 @@ onBeforeMount(() => {
 const volunteerSearch = ref("");
 
 const enableUserAvailability = inject(EnableUserAvailability);
+const canChooseLocations = !!usePage().props.enableUserLocationChoices;
 
 const volunteerAssigned = function(data: AssignVolunteerPayload) {
   emit("assignVolunteer", data);
@@ -138,6 +141,20 @@ const volunteerAssigned = function(data: AssignVolunteerPayload) {
                   <template #popper>
                     <div class="max-w-[300px]">
                       Note: if an expected volunteer is missing, they're likely already rostered.
+                    </div>
+                  </template>
+                </v-menu>
+              </JetToggle>
+            </div>
+            <div v-if="canChooseLocations" class="flex flex-wrap justify-center">
+              <JetToggle v-model="mainFilters.doShowOnlyThoseWhoChoseLocation" class="text-center">
+                Chose Location
+                <v-menu class="ml-1 inline-block">
+                  <span><QuestionCircle /></span>
+
+                  <template #popper>
+                    <div class="max-w-[300px]">
+                      Volunteers who chose {{ location?.name }}, and those who haven't chosen any locations.
                     </div>
                   </template>
                 </v-menu>
