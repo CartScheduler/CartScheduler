@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Settings\GeneralSettings;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Carbon;
@@ -56,11 +57,19 @@ class GetAvailableUsersForShift
                 ->whereDoesntHave('vacations', fn (Builder $query) => $this->whereCoversDate($query, $date))
             )
             ->when($this->settings->enableUserLocationChoices && $showOnlyThoseWhoChoseLocation, fn (Builder $query) => $query
-                // A volunteer who has not chosen any locations has not ruled this one out.
+                // A volunteer who has not chosen any locations has not ruled this one out. Disabled locations don't
+                // count: volunteers can't see that they chose one, and nobody can be rostered there.
                 ->where(fn (Builder $query) => $query
                     ->whereRelation('rosterLocations', 'locations.id', $shift->location_id)
-                    ->orWhereDoesntHave('rosterLocations')
+                    ->orWhereDoesntHave('rosterLocations', fn (Builder $query) => $query->where('locations.is_enabled', true))
                 )
+            )
+            ->when($this->settings->enableUserLocationChoices, fn (Builder $query) => $query
+                ->with(['rosterLocations' => fn (BelongsToMany $query) => $query
+                    ->select(['locations.id', 'locations.name'])
+                    ->where('locations.is_enabled', true)
+                    ->orderBy('locations.name'),
+                ])
             )
             ->when($showOnlyResponsibleBros, fn (Builder $query) => $query
                 ->where('users.responsible_brother', true)

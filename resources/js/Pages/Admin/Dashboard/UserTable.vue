@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePage } from "@inertiajs/vue3";
 import { Menu as VMenu } from "floating-vue";
 import { Temporal } from "temporal-polyfill";
 import { computed, inject, ref, watchEffect } from "vue";
@@ -7,6 +8,7 @@ import WarningBadge from "@/Components/WarningBadge.vue";
 import { numberOfWeeks } from "@/Composables/useAvailabilityActions";
 import useToast from "@/Composables/useToast";
 import FilledShiftsIndicator from "@/Pages/Admin/Dashboard/FilledShiftsIndicator.vue";
+import PreferredLocations from "@/Pages/Admin/Dashboard/PreferredLocations.vue";
 import { useGlobalState } from "@/store";
 import { formatTime, shortMonthName, weekdayName } from "@/Utils/dates";
 import { EnableUserAvailability } from "@/Utils/provide-inject-keys";
@@ -45,6 +47,7 @@ const emit = defineEmits<{
 const state = useGlobalState();
 const columnFilters = computed(() => state.value["columnFilters"]);
 const enableUserAvailability = inject(EnableUserAvailability);
+const canChooseLocations = !!usePage().props.enableUserLocationChoices;
 const volunteers = ref<App.Data.ExtendedUserData[]>([]);
 
 const shiftDayKey = computed(() => weekdayName(props.date).toLowerCase());
@@ -124,6 +127,13 @@ const tableHeaders = computed(() => {
       sortable: true,
     });
   }
+  if (canChooseLocations && columnFilters.value.preferredLocations.value) {
+    headers.push({
+      text: "Preferred Locations",
+      value: "preferredLocations",
+      sortable: false,
+    });
+  }
   if (columnFilters.value.comments.value) {
     headers.push({
       text: "Comments",
@@ -195,6 +205,8 @@ const tableRows = computed(() => {
       birthYear: volunteer.birth_year,
       mobilePhone: volunteer.mobile_phone,
       lastLocation: volunteer.last_location_name ?? null,
+      // Not as text: the search box looks through every value here, so "an" would find everyone with "Any".
+      preferredLocations: volunteer.roster_locations ?? [],
       isOnHoliday: Boolean(volunteer.is_on_holiday),
       daysAlreadyRostered,
       daysAvailable,
@@ -377,6 +389,10 @@ const hasDaysAvailable = (daysAvailable: DayCounts) => Object.values(daysAvailab
 
       <template #item-lastLocation="{ lastLocation }">
         {{ lastLocation ?? "Never" }}
+      </template>
+
+      <template #item-preferredLocations="{ preferredLocations }">
+        <PreferredLocations :locations="preferredLocations" :current-location-id="location?.id" />
       </template>
 
       <template #item-mobilePhone="{ mobilePhone }">

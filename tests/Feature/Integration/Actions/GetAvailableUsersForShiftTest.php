@@ -668,3 +668,43 @@ test('volunteers can be limited to those who chose the location, or have not cho
     'filter off' => [true, false, ['Chose another', 'Chose it', 'Chose none']],
     'location choices turned off' => [false, true, ['Chose another', 'Chose it', 'Chose none']],
 ]);
+
+test('the locations volunteers chose are listed by name, without disabled ones', function () {
+    $this->settings->enableUserAvailability = false;
+    $this->settings->enableUserLocationChoices = true;
+    $this->settings->save();
+
+    [$market, $beach, $closed] = Location::factory()
+        ->count(3)
+        ->state(['requires_brother' => false])
+        ->state(new Sequence(['name' => 'Market'], ['name' => 'Beach'], ['name' => 'Closed', 'is_enabled' => false]))
+        ->create();
+    $shift = Shift::factory()->everyDay9am()->for($market)->create();
+
+    $admin = User::factory()->adminRoleUser()->create();
+    $choseSeveral = User::factory()->enabled()->create();
+    $choseSeveral->rosterLocations()->attach([$market->id, $beach->id, $closed->id]);
+    $choseOnlyDisabled = User::factory()->enabled()->create();
+    $choseOnlyDisabled->rosterLocations()->attach($closed);
+
+    $volunteers = fn () => $this->actingAs($admin)
+        ->getJson(route('admin.available-users-for-shift', [
+            'shift' => $shift,
+            'date' => '2023-05-15',
+            'showOnlyThoseWhoChoseLocation' => 1,
+        ]))
+        ->assertOk()
+        ->collect()
+        ->keyBy('id');
+
+    // Someone whose only choice is disabled is treated like someone who has not chosen any.
+    expect($volunteers()[$choseSeveral->id]['roster_locations'])->toBe([
+        ['id' => $beach->id, 'name' => 'Beach'],
+        ['id' => $market->id, 'name' => 'Market'],
+    ])->and($volunteers()[$choseOnlyDisabled->id]['roster_locations'])->toBe([]);
+
+    $this->settings->enableUserLocationChoices = false;
+    $this->settings->save();
+
+    expect($volunteers()[$choseSeveral->id])->not->toHaveKey('roster_locations');
+});
