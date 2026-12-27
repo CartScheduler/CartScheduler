@@ -30,6 +30,7 @@ const props = withDefaults(defineProps<{
     doHidePublishers: boolean;
     doShowOnlyElders: boolean;
     doShowOnlyMinisterialServants: boolean;
+    doShowOnlyThoseWhoChoseLocation: boolean;
   };
 }>(), {
   isVisible: false,
@@ -266,6 +267,7 @@ watchEffect(async () => {
         hidePublishers: props.mainFilters.doHidePublishers ? 1 : 0,
         showOnlyElders: props.mainFilters.doShowOnlyElders ? 1 : 0,
         showOnlyMinisterialServants: props.mainFilters.doShowOnlyMinisterialServants ? 1 : 0,
+        showOnlyThoseWhoChoseLocation: props.mainFilters.doShowOnlyThoseWhoChoseLocation ? 1 : 0,
       },
     });
     volunteers.value = response.data;

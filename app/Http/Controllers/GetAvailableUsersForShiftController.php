@@ -20,6 +20,7 @@ class GetAvailableUsersForShiftController extends Controller
             'hidePublishers' => ['nullable', 'boolean'],
             'showOnlyElders' => ['nullable', 'boolean'],
             'showOnlyMinisterialServants' => ['nullable', 'boolean'],
+            'showOnlyThoseWhoChoseLocation' => ['nullable', 'boolean'],
         ]);
 
         return ExtendedUserData::collect(
@@ -31,6 +32,7 @@ class GetAvailableUsersForShiftController extends Controller
                 hidePublishers: $request->boolean('hidePublishers'),
                 showOnlyElders: $request->boolean('showOnlyElders'),
                 showOnlyMinisterialServants: $request->boolean('showOnlyMinisterialServants'),
+                showOnlyThoseWhoChoseLocation: $request->boolean('showOnlyThoseWhoChoseLocation'),
             ),
         );
     }

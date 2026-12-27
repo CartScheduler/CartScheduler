@@ -574,3 +574,34 @@ test('last shift details all come from the most recent shift', function () {
         ->last_shift_start_time->toBe('09:00:00')
         ->last_location_name->toBe('Morning Location');
 });
+
+test('volunteers can be limited to those who chose the location, or have not chosen any', function (bool $isEnabled, bool $showOnlyThoseWhoChoseLocation, array $expected) {
+    $this->settings->enableUserAvailability = false;
+    $this->settings->enableUserLocationChoices = $isEnabled;
+    $this->settings->save();
+
+    [$location, $otherLocation] = Location::factory()->count(2)->state(['requires_brother' => false])->has(Shift::factory()->everyDay9am())->create();
+    User::factory()->enabled()->create(['name' => 'Chose it'])->rosterLocations()->attach([$location->id, $otherLocation->id]);
+    User::factory()->enabled()->create(['name' => 'Chose another'])->rosterLocations()->attach($otherLocation);
+    User::factory()->enabled()->create(['name' => 'Chose none']);
+
+    // The Available filter must not bring the location choice back: it can't be turned off while availability is off.
+    foreach ([true, false] as $showOnlyAvailable) {
+        $volunteers = $this->getAvailableUsersForShift->execute(
+            shift: $location->shifts->first(),
+            date: Carbon::parse('2023-05-15'),
+            showOnlyAvailable: $showOnlyAvailable,
+            showOnlyResponsibleBros: false,
+            hidePublishers: false,
+            showOnlyElders: false,
+            showOnlyMinisterialServants: false,
+            showOnlyThoseWhoChoseLocation: $showOnlyThoseWhoChoseLocation,
+        );
+
+        expect($volunteers->pluck('name')->sort()->values()->all())->toBe($expected);
+    }
+})->with([
+    'filter on' => [true, true, ['Chose it', 'Chose none']],
+    'filter off' => [true, false, ['Chose another', 'Chose it', 'Chose none']],
+    'location choices turned off' => [false, true, ['Chose another', 'Chose it', 'Chose none']],
+]);
