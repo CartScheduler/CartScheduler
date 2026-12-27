@@ -3,10 +3,13 @@
 namespace App\Http\Requests;
 
 use App\Actions\SanitiseRichText;
+use App\Http\Requests\Concerns\ChecksForClashingShifts;
 use Illuminate\Foundation\Http\FormRequest;
 
 class CreateLocationRequest extends FormRequest
 {
+    use ChecksForClashingShifts;
+
     public function authorize(): bool
     {
         return true;
@@ -54,6 +57,14 @@ class CreateLocationRequest extends FormRequest
             'shifts.*.available_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:shifts.*.available_from'],
             'shifts.*.is_enabled' => ['boolean'],
         ];
+    }
+
+    /**
+     * @return array<int, callable>
+     */
+    public function after(): array
+    {
+        return [$this->checkForClashingShifts(...)];
     }
 
     public function messages(): array

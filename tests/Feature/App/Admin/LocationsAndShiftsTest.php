@@ -4,6 +4,7 @@ use App\Models\Location;
 use App\Models\Shift;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Arr;
 use Inertia\Testing\AssertableInertia;
 
 uses(RefreshDatabase::class);
@@ -625,9 +626,9 @@ test('admin cannot add overlapping enabled shift with no availability dates', fu
     $response->assertInvalid(['shifts.0.start_time', 'shifts.1.start_time']);
     $errors = $response->json('errors');
 
-    $this->assertStringContainsStringIgnoringCase('[Code: 130]', $errors['shifts.0.start_time'][0]);
-    $this->assertStringContainsStringIgnoringCase('[Code: 130]', $errors['shifts.1.start_time'][0]);
-    $this->assertStringContainsStringIgnoringCase('[Code: 130]', $errors['shifts.2.start_time'][0]);
+    $this->assertStringContainsStringIgnoringCase('conflicts with this shift', $errors['shifts.0.start_time'][0]);
+    $this->assertStringContainsStringIgnoringCase('conflicts with this shift', $errors['shifts.1.start_time'][0]);
+    $this->assertStringContainsStringIgnoringCase('conflicts with this shift', $errors['shifts.2.start_time'][0]);
 
     $this->assertDatabaseCount('locations', 1);
     $this->assertDatabaseCount('shifts', 1);
@@ -690,8 +691,8 @@ test('admin cannot add overlapping enabled shift where one has availability from
     $response->assertInvalid(['shifts.0.start_time', 'shifts.1.start_time']);
     $errors = $response->json('errors');
 
-    $this->assertStringContainsStringIgnoringCase('[Code: 121]', $errors['shifts.0.start_time'][0]);
-    $this->assertStringContainsStringIgnoringCase('[Code: 120]', $errors['shifts.1.start_time'][0]);
+    $this->assertStringContainsStringIgnoringCase('conflicts with this shift', $errors['shifts.0.start_time'][0]);
+    $this->assertStringContainsStringIgnoringCase('conflicts with this shift', $errors['shifts.1.start_time'][0]);
 
     $this->assertDatabaseCount('locations', 1);
     $this->assertDatabaseCount('shifts', 1);
@@ -754,8 +755,8 @@ test('admin cannot add overlapping enabled shift where both shifts have availabi
     $response->assertInvalid(['shifts.0.start_time', 'shifts.1.start_time']);
     $errors = $response->json('errors');
 
-    $this->assertStringContainsStringIgnoringCase('[Code: 110]', $errors['shifts.0.start_time'][0]);
-    $this->assertStringContainsStringIgnoringCase('[Code: 110]', $errors['shifts.1.start_time'][0]);
+    $this->assertStringContainsStringIgnoringCase('conflicts with this shift', $errors['shifts.0.start_time'][0]);
+    $this->assertStringContainsStringIgnoringCase('conflicts with this shift', $errors['shifts.1.start_time'][0]);
 
     $this->assertDatabaseCount('locations', 1);
     $this->assertDatabaseCount('shifts', 1);
@@ -888,3 +889,87 @@ test('re enabling disabled shift does not conflict with existing shifts', functi
         ->assertUnprocessable()
         ->assertInvalid(['shifts.0.start_time', 'shifts.1.start_time']);
 });
+
+dataset('clashing dates', [
+    'no dates on either' => [[], []],
+    'no dates and open-ended' => [[], ['available_from' => '2027-02-01']],
+    'periods that overlap' => [['available_from' => '2027-01-01', 'available_to' => '2027-03-31'], ['available_from' => '2027-02-01', 'available_to' => '2027-04-30']],
+    'periods that share one day' => [['available_from' => '2027-01-01', 'available_to' => '2027-03-31'], ['available_from' => '2027-03-31', 'available_to' => '2027-06-30']],
+    'the same single day' => [['available_from' => '2027-03-31', 'available_to' => '2027-03-31'], ['available_from' => '2027-03-31', 'available_to' => '2027-03-31']],
+    'both open-ended' => [['available_from' => '2027-01-01'], ['available_from' => '2027-02-01']],
+    'open-ended and a period' => [['available_from' => '2027-01-01'], ['available_from' => '2027-02-01', 'available_to' => '2027-04-30']],
+    'until a date and from an earlier one' => [['available_to' => '2027-03-31'], ['available_from' => '2027-02-01']],
+]);
+
+dataset('separate shifts', [
+    'one period after the other' => [['available_from' => '2027-01-01', 'available_to' => '2027-03-31'], ['available_from' => '2027-04-01', 'available_to' => '2027-06-30']],
+    'until a date and from a later one' => [['available_to' => '2027-01-31'], ['available_from' => '2027-02-01']],
+    'one starts as the other ends' => [[], ['start_time' => '12:00:00', 'end_time' => '15:00:00']],
+    'different weekdays' => [['day_monday' => false], array_fill_keys(['day_tuesday', 'day_wednesday', 'day_thursday', 'day_friday', 'day_saturday', 'day_sunday'], false)],
+    'a shared day that neither weekday falls on' => [
+        // 2027-03-31 is a Wednesday.
+        ['available_to' => '2027-03-31', 'day_wednesday' => false],
+        ['available_from' => '2027-03-31', 'day_wednesday' => false],
+    ],
+    'one is disabled' => [[], ['is_enabled' => false]],
+]);
+
+/**
+ * @param  array<string, mixed>  ...$shifts
+ * @return array<string, mixed>
+ */
+function locationWithShifts(array ...$shifts): array
+{
+    return [
+        ...Arr::only(Location::factory()->raw(), ['name', 'description', 'latitude', 'longitude']),
+        'min_volunteers' => 2,
+        'max_volunteers' => 4,
+        'requires_brother' => false,
+        'is_enabled' => true,
+        'shifts' => array_map(static fn (array $shift): array => [
+            ...array_fill_keys(['day_monday', 'day_tuesday', 'day_wednesday', 'day_thursday', 'day_friday', 'day_saturday', 'day_sunday'], true),
+            'start_time' => '09:00:00',
+            'end_time' => '12:00:00',
+            'is_enabled' => true,
+            'available_from' => null,
+            'available_to' => null,
+            ...$shift,
+        ], $shifts),
+    ];
+}
+
+test('shifts that would run at the same time are refused', function (string $method, array $first, array $second) {
+    $admin = User::factory()->adminRoleUser()->create(['is_enabled' => true]);
+    $url = $method === 'putJson' ? '/admin/locations/'.Location::factory()->create()->id : '/admin/locations';
+
+    $this->actingAs($admin)
+        ->$method($url, locationWithShifts($first, $second))
+        ->assertInvalid([
+            'shifts.0.start_time' => 'conflicts with this shift between 09:00 and 12:00',
+            'shifts.1.start_time' => 'conflicts with this shift between 09:00 and 12:00',
+        ]);
+
+    $this->assertDatabaseCount('shifts', 0);
+})->with(['adding' => 'postJson', 'editing' => 'putJson'])->with('clashing dates');
+
+test('shifts that never run at the same time are accepted', function (string $method, array $first, array $second) {
+    $admin = User::factory()->adminRoleUser()->create(['is_enabled' => true]);
+    $url = $method === 'putJson' ? '/admin/locations/'.Location::factory()->create()->id : '/admin/locations';
+
+    $this->actingAs($admin)
+        ->$method($url, locationWithShifts($first, $second))
+        ->assertValid();
+
+    $this->assertDatabaseCount('shifts', 2);
+})->with(['adding' => 'postJson', 'editing' => 'putJson'])->with('separate shifts');
+
+test('a shift cannot end before it starts, and invalid times are reported without an error', function (string $method) {
+    $admin = User::factory()->adminRoleUser()->create(['is_enabled' => true]);
+    $url = $method === 'putJson' ? '/admin/locations/'.Location::factory()->create()->id : '/admin/locations';
+
+    $this->actingAs($admin)
+        ->$method($url, locationWithShifts(['available_from' => '2027-03-01', 'available_to' => '2027-01-01']))
+        ->assertInvalid(['shifts.0.available_from', 'shifts.0.available_to']);
+    $this->$method($url, locationWithShifts(['start_time' => null], ['available_from' => 'soon']))
+        ->assertInvalid(['shifts.0.start_time', 'shifts.1.available_from']);
+})->with(['adding' => 'postJson', 'editing' => 'putJson']);
