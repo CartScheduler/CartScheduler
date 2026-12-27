@@ -99,40 +99,6 @@ straight away instead of once they have settled for 10 minutes.
 - If the link to `/storage/example-user-import.xlsx` isn't working (found on the admin, import users page), make sure
   the symlink has been created. Run `php artisan storage:link` to create the symlink.
 
-## TODO:
+## Planned work
 
-- [ ] Add support for an arbitrary in the report comments. Should be configurable in the admin.
-- [ ] Add Content Security Policy (CSP)
-- [ ] If admin enters a wrong email address and it generates a \Symfony\Component\Mailer\Exception\UnexpectedResponseException, send a notification to the admin
-- [ ] If a user sets their availability to being not available but admin has assigned them a shift before the shift is released, notify the admin. If the shift is released, notify the volunteer.
-- [ ] Add flag to highlight a shift hasn't opened yet
-- [ ] Make locations and shifts sortable
-- [ ] Add selected dates to the shifts, so rather than entering a range, admin can enter individual dates
-- [ ] Facility to detect if a volunteer's 'availability' conflicts with a shift
-- [ ] Facility to detect if a shift lost a volunteer after removing themselves - and causing the shift to be closed
-- [ ] Test that if a shifts can't be defined at the same day/time unless there is a start and end date that doesn't
-  overlap
-- [ ] Improve the reports table
-- [ ] Make publication reporting optional
-- Reports:
-    - [ ] Make reporting of literature optional
-    - [ ] Feature to disable the reporting feature
-    - [ ] Show restricted volunteers
-    - [ ] Show who has outstanding reports
-- [x] Temporary volunteer
-- [x] Implement feature for admin to remove a user from a shift in addition to moving them to another shift
-    - [ ] Create relationships between users so admin can assign user and their relationship to a shift
-- [ ] Allow users to book another user onto a shift
-- [ ] Support dark mode for toast notifications
-- [ ] Test that disabled users are removed from future shifts
-- [ ] Test that if a disabled shift is re-enabled, it doesn't conflict with existing shifts
-- [ ] Feature to flag shifts as not self-bookable
-- [ ] Content pages feature
-- [ ] Day overseer feature
-- [ ] User tags feature
-- [ ] Notifications feature
-- [ ] If a location or a shift is "re-enabled", the system should first look for schedule conflicts and show those to the admin
-- [ ] Make a 'trainer' user type and allow them to un-restrict users who are with them on a shift. This feature needs to be configurable
-- [ ] In admin, if 'location choices' is enabled, add location filter to the find volunteers dialog
-- [ ] Add capability for admin to self-publish shifts per location. This will override automatic publishing of shifts per location
-- [ ] Admin controlled feature to limit how many shifts a user can be assigned to
+Planned features and fixes are [GitHub issues](https://github.com/CartScheduler/CartScheduler/issues).

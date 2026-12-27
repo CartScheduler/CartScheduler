@@ -14,6 +14,7 @@ vi.mock("@/store", () => {
   };
 });
 
+vi.mock("@inertiajs/vue3", () => ({ usePage: () => ({ props: {} }) }));
 vi.mock("@/Composables/useToast", () => ({ default: () => ({ error: vi.fn() }) }));
 
 const volunteers = [
@@ -53,6 +54,7 @@ const renderTable = async () => {
         doHidePublishers: false,
         doShowOnlyElders: false,
         doShowOnlyMinisterialServants: false,
+        doShowOnlyThoseWhoChoseLocation: false,
       },
     },
     global: {
