@@ -53,6 +53,7 @@ const renderTable = async () => {
         doHidePublishers: false,
         doShowOnlyElders: false,
         doShowOnlyMinisterialServants: false,
+        doShowOnlyThoseWhoChoseLocation: false,
       },
     },
     global: {

@@ -20,7 +20,7 @@ class GetAvailableUsersForShift
     public function __construct(private readonly GeneralSettings $settings) {}
 
     /** @noinspection UnknownColumnInspection */
-    public function execute(Shift $shift, Carbon $date, bool $showOnlyAvailable, bool $showOnlyResponsibleBros, bool $hidePublishers, bool $showOnlyElders, bool $showOnlyMinisterialServants): Collection
+    public function execute(Shift $shift, Carbon $date, bool $showOnlyAvailable, bool $showOnlyResponsibleBros, bool $hidePublishers, bool $showOnlyElders, bool $showOnlyMinisterialServants, bool $showOnlyThoseWhoChoseLocation = false): Collection
     {
         $overlappingShifts = $this->getOverlappingShifts($shift, $date);
 
@@ -55,9 +55,12 @@ class GetAvailableUsersForShift
                 ->tap(fn (Builder $query) => $this->queryIsAvailableAtHour($query, $date, $shift->end_hour))
                 ->whereDoesntHave('vacations', fn (Builder $query) => $this->whereCoversDate($query, $date))
             )
-            ->when($this->settings->enableUserLocationChoices && $showOnlyAvailable, fn (Builder $query) => $query
-                ->leftJoin(table: 'user_roster_locations', first: 'users.id', operator: '=', second: 'user_roster_locations.user_id')
-                ->where('user_roster_locations.location_id', $shift->location_id)
+            ->when($this->settings->enableUserLocationChoices && $showOnlyThoseWhoChoseLocation, fn (Builder $query) => $query
+                // A volunteer who has not chosen any locations has not ruled this one out.
+                ->where(fn (Builder $query) => $query
+                    ->whereRelation('rosterLocations', 'locations.id', $shift->location_id)
+                    ->orWhereDoesntHave('rosterLocations')
+                )
             )
             ->when($showOnlyResponsibleBros, fn (Builder $query) => $query
                 ->where('users.responsible_brother', true)
