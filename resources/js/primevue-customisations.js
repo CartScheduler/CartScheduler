@@ -17,7 +17,29 @@ const surface = {
   950: colors.neutral[950],
 };
 
+/**
+ * Nearly solid, like the light toasts. Aura's dark ones are 84% see-through, so bright content behind hides the text.
+ *
+ * @param {string} colour
+ */
+const darkToast = (colour) => ({
+  background: `color-mix(in srgb, color-mix(in srgb, {${colour}.500}, {surface.900} 84%), transparent 5%)`,
+});
+
 export default definePreset(Theme, {
+  components: {
+    toast: {
+      colorScheme: {
+        dark: {
+          success: darkToast("green"),
+          info: darkToast("blue"),
+          warn: darkToast("yellow"),
+          error: darkToast("red"),
+        },
+      },
+    },
+  },
+
   semantic: {
     primary: {
       50: colors.purple[50],
