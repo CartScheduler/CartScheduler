@@ -30,6 +30,7 @@ describe("column filter preferences", () => {
       "birthYear",
       "mobilePhone",
       "lastLocation",
+      "preferredLocations",
       "comments",
       "weeksPerMonth",
     ]);

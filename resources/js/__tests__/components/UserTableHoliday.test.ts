@@ -13,6 +13,7 @@ vi.mock("@/store", () => {
   };
 });
 
+vi.mock("@inertiajs/vue3", () => ({ usePage: () => ({ props: {} }) }));
 vi.mock("@/Composables/useToast", () => ({ default: () => ({ error: vi.fn() }) }));
 
 const volunteers = [
