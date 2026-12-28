@@ -25,8 +25,10 @@ Each release also keeps the front-end assets of the releases before it, so volun
 
 ## Requirements
 
-- **Server:** PHP 8.3 or higher, MySQL or MariaDB, SSH access, and the `curl` and `unzip` commands. Composer is not
-  required; Deployer downloads it if it's missing.
+- **Server:** PHP 8.3 or higher, SSH access, and the `curl` and `unzip` commands. Composer is not required; Deployer
+  downloads it if it's missing.
+- **Database:** MariaDB 11.4 is recommended, for its performance. MySQL 8.0 is also supported. Every change is tested on
+  both. Keep `DB_CONNECTION=mysql` in the site's `.env` for either one.
 - **Your computer:** a copy of this repository, PHP 8.3 or higher, and Composer. Install Deployer with:
     ```bash
     composer global require deployer/deployer:^8
