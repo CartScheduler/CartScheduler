@@ -13,6 +13,9 @@ Releases are deployed to each site over SSH with [Deployer](https://deployer.org
 - **[Setting up deployment](docs/deployment-setup.md):** prepare your computer and a server. Do this once per site.
 - **[Deploying a release](docs/deploying.md):** tag a version, deploy it to staging and then beta, and roll it back.
 
+MariaDB 11.4 is the recommended database. MySQL 8.0 is also supported. See the full
+[requirements](docs/deployment-setup.md#requirements).
+
 ## Development
 
 This section is for development only and is not required to run the application on a live server.
