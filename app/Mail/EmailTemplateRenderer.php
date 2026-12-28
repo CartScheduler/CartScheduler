@@ -133,8 +133,6 @@ class EmailTemplateRenderer
      * @return object{
      *     id: mixed,
      *     name: string,
-     *     first_name: string,
-     *     last_name: string,
      *     email: string,
      *     mobile_phone: string,
      *     title: string,
@@ -149,7 +147,6 @@ class EmailTemplateRenderer
     {
         $name = trim((string) data_get($user, 'name', ''));
         $gender = (string) data_get($user, 'gender', '');
-        $nameParts = preg_split('/\s+/', $name, 2) ?: [];
         $title = match ($gender) {
             'male' => 'Bro',
             'female' => 'Sis',
@@ -161,8 +158,6 @@ class EmailTemplateRenderer
         return (object) [
             'id' => data_get($user, 'id'),
             'name' => $name,
-            'first_name' => $nameParts[0] ?? '',
-            'last_name' => $nameParts[1] ?? '',
             'email' => (string) data_get($user, 'email', ''),
             'mobile_phone' => (string) (data_get($user, 'mobile_phone') ?? ''),
             'title' => $title,

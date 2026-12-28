@@ -25,8 +25,6 @@ test('placeholders are grouped into recipient app and email categories', functio
     $this->assertSame(
         [
             'user.name',
-            'user.first_name',
-            'user.last_name',
             'user.email',
             'user.mobile_phone',
             'user.title',
