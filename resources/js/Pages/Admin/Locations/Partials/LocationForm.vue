@@ -68,14 +68,27 @@ watch(() => form.max_volunteers, (value: number | undefined, oldValue: number | 
   }
 });
 
+/**
+ * The form stays open after an update, so it has to take the saved shifts back
+ * from the server. Otherwise a new shift would still have no ID, and the next
+ * save would add it again.
+ */
+const takeSavedShifts = async () => {
+  await nextTick(); // `location` is not updated until the page has rendered
+  form.defaults("shifts", location.shifts).reset("shifts");
+};
+
 const updateLocationData = () => {
   form.put(route("admin.locations.update", location.id), {
     preserveScroll: true,
-    onSuccess: () => toast.success(
-      `${form.name} was updated.`,
-      "Success!",
-      { group: "bottom" },
-    ),
+    onSuccess: async () => {
+      toast.success(
+        `${form.name} was updated.`,
+        "Success!",
+        { group: "bottom" },
+      );
+      await takeSavedShifts();
+    },
     onError: () => toast.error(
       `${form.name} could not be saved. Please check the validation messages`,
       "Not Saved!",
