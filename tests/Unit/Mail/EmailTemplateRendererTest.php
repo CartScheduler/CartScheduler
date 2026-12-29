@@ -26,11 +26,9 @@ beforeEach(function () {
 test('preview replaces recipient variables with sample data', function () {
     $preview = app(EmailTemplateRenderer::class)->preview(
         'user-account-created',
-        'Hello {{ user.first_name }}',
+        'Hello {{ user.name }}',
         implode("\n", [
             '{{ user.name }}',
-            '{{ user.first_name }}',
-            '{{ user.last_name }}',
             '{{ user.email }}',
             '{{ user.mobile_phone }}',
             '{{ user.title }}',
@@ -42,7 +40,7 @@ test('preview replaces recipient variables with sample data', function () {
         ]),
     );
 
-    expect($preview['subject'])->toBe('Hello Jane');
+    expect($preview['subject'])->toBe('Hello Jane Volunteer');
     expect($preview['html'])->toContain('Jane Volunteer');
     expect($preview['html'])->toContain('jane@example.com');
     expect($preview['html'])->toContain('0400 000 000');
@@ -205,13 +203,13 @@ test('recipient variables are derived from a user model', function () {
     $context = $buildRenderContext->invoke($renderer, ['user' => $user, 'token' => 'abc123']);
 
     $rendered = $renderer->replacePlaceholders(
-        '{{ user.first_name }}|{{ user.last_name }}|{{ user.title }}|{{ user.prefixed_name }}|{{ user.appointment }}|{{ user.serving_as }}|{{ user.mobile_phone }}|{{ user.spouse_name }}|{{ confirm_account_url }}',
+        '{{ user.name }}|{{ user.title }}|{{ user.prefixed_name }}|{{ user.appointment }}|{{ user.serving_as }}|{{ user.mobile_phone }}|{{ user.spouse_name }}|{{ confirm_account_url }}',
         'user-account-created',
         $context,
     );
 
     $this->assertSame(
-        'John|Elder|Bro|Bro John Elder|Elder|Regular Pioneer|0411 222 333|Mary Elder|https://cart.example.test/set-password/9/abc123',
+        'John Elder|Bro|Bro John Elder|Elder|Regular Pioneer|0411 222 333|Mary Elder|https://cart.example.test/set-password/9/abc123',
         $rendered,
     );
     expect($context['user']->id)->toBe(9);
