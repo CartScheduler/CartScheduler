@@ -173,20 +173,6 @@ class EmailPlaceholderRegistry
                 'category' => 'recipient',
             ],
             [
-                'key' => 'user.first_name',
-                'label' => 'First Name',
-                'description' => 'The recipient\'s first name.',
-                'type' => 'variable',
-                'category' => 'recipient',
-            ],
-            [
-                'key' => 'user.last_name',
-                'label' => 'Last Name',
-                'description' => 'The recipient\'s last name.',
-                'type' => 'variable',
-                'category' => 'recipient',
-            ],
-            [
                 'key' => 'user.email',
                 'label' => 'Email',
                 'description' => 'The recipient\'s email address.',
